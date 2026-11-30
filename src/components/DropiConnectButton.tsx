@@ -17,7 +17,7 @@ const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
 const ADMIN_KEY = import.meta.env.VITE_ADMIN_API_KEY ?? '';
 
 // This is the only redirect. If Dropi changes its login domain, update this.
-const DROPI_AUTH_ORIGIN = 'https://oauth.dropi.co';
+const DROPI_AUTH_ORIGIN = 'https://mcp.dropi.co';
 
 type ConnectionStatus = 'loading' | 'not_connected' | 'CONNECTED' | 'NEEDS_REAUTH' | 'REVOKED' | 'error';
 

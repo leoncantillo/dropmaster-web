@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { deleteOrder, listOrders } from '../api/orders';
 import type { Order } from '../api/orders';
 import { getErrorMessage } from '../api/client';
-import { formatCOP, formatPercent } from '../utils/format';
+import { formatCOP } from '../utils/format';
 import NewOrderModal from '../components/NewOrderModal';
 import EditOrderModal from '../components/EditOrderModal';
+import OrderDetailModal from '../components/OrderDetailModal';
 
 const headerCellClass =
   'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500';
@@ -33,6 +34,7 @@ export default function OrdersPage() {
   const [reloadToken, setReloadToken] = useState(0);
   const [newOpen, setNewOpen] = useState(false);
   const [editing, setEditing] = useState<Order | null>(null);
+  const [viewingDetail, setViewingDetail] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState<Order | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -63,8 +65,9 @@ export default function OrdersPage() {
   }, [search, reloadToken]);
 
   async function handleDelete(order: Order) {
+    const label = order.dropiOrderId || order.customerName || order.id.slice(0, 8);
     const confirmed = window.confirm(
-      `¿Eliminar la orden ${order.dropiOrderId}? Esta acción no se puede deshacer.`
+      `¿Eliminar la orden ${label}? Esta acción no se puede deshacer.`
     );
     if (!confirmed) return;
 
@@ -85,11 +88,16 @@ export default function OrdersPage() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-slate-900">Órdenes</h1>
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Órdenes de Venta</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Gestiona, cotiza y despacha pedidos en Dropi con flete incorporado.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => setNewOpen(true)}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 shadow-sm"
         >
           + Nueva Orden
         </button>
@@ -100,7 +108,7 @@ export default function OrdersPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por ID de Dropi o notas…"
+          placeholder="Buscar por cliente, destino, ID de Dropi o notas…"
           className="w-full max-w-sm rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
         />
       </div>
@@ -131,57 +139,89 @@ export default function OrdersPage() {
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
-                <th className={headerCellClass}>ID Dropi</th>
+                <th className={headerCellClass}>ID Dropi / Estado</th>
+                <th className={headerCellClass}>Cliente / Destino</th>
+                <th className={headerCellClass}>Total Venta</th>
                 <th className={headerCellClass}>Flete Cobrado</th>
-                <th className={headerCellClass}>Descuento</th>
-                <th className={headerCellClass}>Notas</th>
-                <th className={headerCellClass}>Fecha de Registro</th>
-                <th className={headerCellClass} aria-label="Acciones" />
+                <th className={headerCellClass}>Transportadora</th>
+                <th className={headerCellClass}>Fecha</th>
+                <th className={`${headerCellClass} text-right`} aria-label="Acciones">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {orders.map((order) => (
-                <tr key={order.id} className="hover:bg-slate-50">
-                  <td className={`${cellClass} font-medium text-slate-900`}>
-                    {order.dropiOrderId}
-                  </td>
-                  <td className={cellClass}>
-                    {formatCOP(order.shippingFee)}
-                  </td>
-                  <td className={cellClass}>
-                    {formatPercent(order.discountPercentage * 100)}
-                  </td>
-                  <td className={`${cellClass} max-w-xs truncate`}>
-                    {order.notes ?? '—'}
-                  </td>
-                  <td className={cellClass}>
-                    {formatDateTime(order.createdAt)}
-                  </td>
-                  <td className={`${cellClass} text-right`}>
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditing(order)}
-                        className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(order)}
-                        disabled={deleting?.id === order.id}
-                        className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {deleting?.id === order.id ? 'Eliminando…' : 'Eliminar'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {orders.map((order) => {
+                const totalDisplay = order.totalAmount ?? order.shippingFee;
+                return (
+                  <tr key={order.id} className="hover:bg-slate-50">
+                    <td className={`${cellClass} font-medium text-slate-900`}>
+                      <div className="flex flex-col">
+                        <span>{order.dropiOrderId || 'Borrador'}</span>
+                        <span
+                          className={`inline-block w-fit text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${
+                            order.status === 'CONFIRMED_DROPI'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {order.status === 'CONFIRMED_DROPI' ? 'En Dropi' : order.status}
+                        </span>
+                      </div>
+                    </td>
+                    <td className={cellClass}>
+                      <div className="flex flex-col">
+                        <span className="font-medium text-slate-900">
+                          {order.customerName || '—'}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {order.destinationCity || '—'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className={`${cellClass} font-semibold text-slate-900`}>
+                      {formatCOP(totalDisplay)}
+                    </td>
+                    <td className={cellClass}>
+                      {formatCOP(order.shippingFee)}
+                    </td>
+                    <td className={cellClass}>
+                      {order.carrierName || '—'}
+                    </td>
+                    <td className={`${cellClass} text-xs text-slate-500`}>
+                      {formatDateTime(order.createdAt)}
+                    </td>
+                    <td className={`${cellClass} text-right`}>
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingDetail(order)}
+                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Ver Detalle
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(order)}
+                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(order)}
+                          disabled={deleting?.id === order.id}
+                          className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          {deleting?.id === order.id ? '…' : 'Eliminar'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {orders.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-sm text-slate-500"
                   >
                     No hay órdenes registradas.
@@ -197,6 +237,13 @@ export default function OrdersPage() {
         <NewOrderModal
           onClose={() => setNewOpen(false)}
           onSuccess={(order) => setOrders((prev) => [order, ...prev])}
+        />
+      )}
+
+      {viewingDetail && (
+        <OrderDetailModal
+          order={viewingDetail}
+          onClose={() => setViewingDetail(null)}
         />
       )}
 

@@ -1,12 +1,37 @@
 import { apiClient } from './client';
 import type { ApiResponse } from './client';
 
+export interface OrderItem {
+  id: string;
+  productId: string | null;
+  productVariationId: string | null;
+  productName: string;
+  variationName: string | null;
+  quantity: number;
+  originalUnitPrice: number;
+  shippingSharePerUnit: number;
+  adjustedUnitPrice: number;
+  dropiProductId: string | null;
+  dropiVariationId: string | null;
+}
+
 export interface Order {
   id: string;
-  dropiOrderId: string;
+  dropiOrderId: string | null;
+  status: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerAddress: string | null;
+  destinationCity: string | null;
+  destinationDane: string | null;
+  carrierName: string | null;
+  quotedShippingFee: number | null;
   shippingFee: number;
+  subtotalOriginal: number | null;
+  totalAmount: number | null;
   discountPercentage: number; // decimal (0.1 = 10%)
   notes: string | null;
+  items?: OrderItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -24,6 +49,82 @@ export interface UpdateOrderDTO {
   notes?: string | null;
 }
 
+export interface DepartmentItem {
+  id: string;
+  name: string;
+  daneCode: string;
+}
+
+export interface CityItem {
+  id: number;
+  cityDbId?: string;
+  name: string;
+  daneCode: string;
+  department?: string;
+  departmentId?: string;
+  zipCode?: string;
+}
+
+export interface CarrierQuote {
+  carrierId: number;
+  carrierName: string;
+  shippingCost: number;
+  insuranceCost: number;
+  totalCost: number;
+  deliveryDays?: number;
+}
+
+export interface QuoteOrderItemInput {
+  productId: string;
+  variationId?: string | null;
+  quantity: number;
+}
+
+export interface QuoteShippingDTO {
+  cityId: number;
+  daneCode: string;
+  cityName: string;
+  items: QuoteOrderItemInput[];
+}
+
+export interface QuoteShippingResult {
+  originalShippingFee: number;
+  roundedShippingFee: number;
+  subtotalOriginal: number;
+  totalAmount: number;
+  items: Array<{
+    productId: string;
+    variationId: string | null;
+    name: string;
+    variationName: string | null;
+    quantity: number;
+    originalUnitPrice: number;
+    shippingSharePerUnit: number;
+    adjustedUnitPrice: number;
+    dropiProductId: string | null;
+    dropiVariationId: string | null;
+  }>;
+  customerMessage: string;
+  carrierQuotes: CarrierQuote[];
+}
+
+export interface CreateAndDispatchOrderDTO {
+  customerName: string;
+  customerSurname?: string;
+  customerPhone: string;
+  customerAddress: string;
+  destinationCity: string;
+  destinationDane: string;
+  destinationState?: string;
+  cityId?: number;
+  carrierId?: number;
+  carrierName?: string;
+  quotedShippingFee?: number;
+  shippingFee?: number;
+  notes?: string | null;
+  items: QuoteOrderItemInput[];
+}
+
 export async function listOrders(search?: string): Promise<Order[]> {
   const params =
     search && search.trim().length > 0 ? { search: search.trim() } : undefined;
@@ -38,6 +139,33 @@ export async function getOrder(id: string): Promise<Order> {
 
 export async function createOrder(dto: CreateOrderDTO): Promise<Order> {
   const res = await apiClient.post<ApiResponse<Order>>('/orders', dto);
+  return res.data.data;
+}
+
+export async function quoteOrderShipping(dto: QuoteShippingDTO): Promise<QuoteShippingResult> {
+  const res = await apiClient.post<ApiResponse<QuoteShippingResult>>('/orders/quote', dto);
+  return res.data.data;
+}
+
+export async function listDepartments(): Promise<DepartmentItem[]> {
+  const res = await apiClient.get<ApiResponse<DepartmentItem[]>>('/orders/departments');
+  return res.data.data;
+}
+
+export async function listCities(departmentId?: string, query?: string): Promise<CityItem[]> {
+  const params: Record<string, string> = {};
+  if (departmentId) params.departmentId = departmentId;
+  if (query && query.trim()) params.query = query.trim();
+  const res = await apiClient.get<ApiResponse<CityItem[]>>('/orders/cities', { params });
+  return res.data.data;
+}
+
+export async function searchCities(query: string): Promise<CityItem[]> {
+  return listCities(undefined, query);
+}
+
+export async function createAndDispatchOrder(dto: CreateAndDispatchOrderDTO): Promise<Order> {
+  const res = await apiClient.post<ApiResponse<Order>>('/orders/dispatch', dto);
   return res.data.data;
 }
 

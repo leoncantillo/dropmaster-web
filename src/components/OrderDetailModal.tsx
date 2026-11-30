@@ -21,6 +21,7 @@ interface OrderDetailModalProps {
 
 export default function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
   const statusCfg = STATUS_MAP[order.status] ?? { label: order.status, className: 'bg-slate-100 text-slate-600' };
+  const discountPercent = Number(((order.discountPercentage ?? 0) * 100).toFixed(2));
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
@@ -63,6 +64,7 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
             <p><span className="text-slate-500">Ciudad:</span> {order.destinationCity || '—'}</p>
             <p><span className="text-slate-500">Transportadora:</span> {order.carrierName || '—'}</p>
             <p><span className="text-slate-500">Flete Cobrado:</span> {formatCOP(order.shippingFee)}</p>
+            <p><span className="text-slate-500">Descuento Aplicado:</span> {discountPercent}%</p>
           </div>
         </div>
 
@@ -123,6 +125,12 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
           <div className="flex justify-between w-64 text-slate-600">
             <span>Flete Redondeado:</span>
             <span>{formatCOP(order.shippingFee)}</span>
+          </div>
+          <div className="flex justify-between w-64 text-slate-600">
+            <span>Descuento Aplicado:</span>
+            <span className={discountPercent > 0 ? 'font-medium text-amber-700' : ''}>
+              {discountPercent}%
+            </span>
           </div>
           <div className="flex justify-between w-64 font-bold text-slate-900 text-base pt-1 border-t border-slate-200">
             <span>Total Recaudado:</span>

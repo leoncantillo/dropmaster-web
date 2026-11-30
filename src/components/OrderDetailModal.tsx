@@ -1,12 +1,26 @@
 import type { Order } from '../api/orders';
 import { formatCOP } from '../utils/format';
 
+const STATUS_MAP: Record<string, { label: string; className: string }> = {
+  PENDING_CONFIRMATION: { label: 'Pendiente por Confirmar', className: 'bg-yellow-100 text-yellow-800' },
+  CONFIRMED_DROPI:      { label: 'Confirmada en Dropi',     className: 'bg-emerald-100 text-emerald-800' },
+  PENDING_DROPI:        { label: 'Pendiente de Despacho',   className: 'bg-orange-100 text-orange-800' },
+  PENDING:              { label: 'Pendiente',                className: 'bg-blue-100 text-blue-800' },
+  SHIPPED:              { label: 'Enviada',                  className: 'bg-sky-100 text-sky-800' },
+  DELIVERED:            { label: 'Entregada',                className: 'bg-green-100 text-green-800' },
+  CANCELLED:            { label: 'Cancelada',                className: 'bg-red-100 text-red-700' },
+  RETURNED:             { label: 'Devuelta',                 className: 'bg-purple-100 text-purple-800' },
+  ERROR_DROPI_DISPATCH: { label: 'Error al Despachar',      className: 'bg-red-100 text-red-700' },
+  LOCAL_ONLY:           { label: 'Solo Local',               className: 'bg-slate-100 text-slate-600' },
+};
+
 interface OrderDetailModalProps {
   order: Order;
   onClose: () => void;
 }
 
 export default function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
+  const statusCfg = STATUS_MAP[order.status] ?? { label: order.status, className: 'bg-slate-100 text-slate-600' };
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
@@ -22,13 +36,9 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
               Detalle de Orden — {order.dropiOrderId || order.id.slice(0, 8)}
             </h2>
             <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium mt-1 ${
-                order.status === 'CONFIRMED_DROPI'
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-slate-100 text-slate-700'
-              }`}
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium mt-1 ${statusCfg.className}`}
             >
-              {order.status === 'CONFIRMED_DROPI' ? 'Confirmada en Dropi' : order.status}
+              {statusCfg.label}
             </span>
           </div>
           <button

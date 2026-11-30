@@ -180,3 +180,8 @@ export async function updateOrder(
 export async function deleteOrder(id: string): Promise<void> {
   await apiClient.delete<ApiResponse<void>>(`/orders/${id}`);
 }
+
+export async function syncOrderFromDropi(id: string): Promise<Order> {
+  const res = await apiClient.post<ApiResponse<Order>>(`/orders/${id}/sync-dropi`, {});
+  return res.data.data;
+}

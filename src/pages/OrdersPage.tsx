@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteOrder, listOrders } from '../api/orders';
+import { deleteOrder, listOrders, syncOrderFromDropi } from '../api/orders';
 import type { Order } from '../api/orders';
 import { getErrorMessage } from '../api/client';
 import { formatCOP } from '../utils/format';
@@ -26,6 +26,31 @@ function formatDateTime(value: string): string {
   });
 }
 
+interface StatusBadgeProps {
+  status: string;
+}
+
+function StatusBadge({ status }: StatusBadgeProps) {
+  const map: Record<string, { label: string; className: string }> = {
+    PENDING_CONFIRMATION: { label: 'Pend. Confirmación', className: 'bg-yellow-100 text-yellow-800' },
+    CONFIRMED_DROPI:      { label: 'En Dropi',           className: 'bg-emerald-100 text-emerald-800' },
+    PENDING_DROPI:        { label: 'Pendiente Dropi',    className: 'bg-orange-100 text-orange-800' },
+    PENDING:              { label: 'Pendiente',           className: 'bg-blue-100 text-blue-800' },
+    SHIPPED:              { label: 'Enviado',             className: 'bg-sky-100 text-sky-800' },
+    DELIVERED:            { label: 'Entregado',           className: 'bg-green-100 text-green-800' },
+    CANCELLED:            { label: 'Cancelado',           className: 'bg-red-100 text-red-700' },
+    RETURNED:             { label: 'Devuelto',            className: 'bg-purple-100 text-purple-800' },
+    ERROR_DROPI_DISPATCH: { label: 'Error Dropi',        className: 'bg-red-100 text-red-700' },
+    LOCAL_ONLY:           { label: 'Solo Local',          className: 'bg-slate-100 text-slate-600' },
+  };
+  const cfg = map[status] ?? { label: status, className: 'bg-slate-100 text-slate-600' };
+  return (
+    <span className={`inline-block w-fit text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${cfg.className}`}>
+      {cfg.label}
+    </span>
+  );
+}
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState('');
@@ -37,6 +62,8 @@ export default function OrdersPage() {
   const [viewingDetail, setViewingDetail] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState<Order | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState<string | null>(null); // order id being synced
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +110,28 @@ export default function OrdersPage() {
     } finally {
       setDeleting(null);
     }
+  }
+
+  async function handleSync(order: Order) {
+    setSyncing(order.id);
+    setSyncError(null);
+    try {
+      const updated = await syncOrderFromDropi(order.id);
+      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      // If the detail modal is open for this order, refresh it too
+      setViewingDetail((prev) => (prev?.id === updated.id ? updated : prev));
+    } catch (err) {
+      setSyncError(
+        getErrorMessage(err, 'No se pudo sincronizar la orden con Dropi.')
+      );
+    } finally {
+      setSyncing(null);
+    }
+  }
+
+  /** Returns true if the order has a real Dropi numeric ID and can be synced. */
+  function canSync(order: Order): boolean {
+    return Boolean(order.dropiOrderId && /^\d+$/.test(order.dropiOrderId));
   }
 
   return (
@@ -132,6 +181,13 @@ export default function OrdersPage() {
         </div>
       )}
 
+      {syncError && (
+        <div className="mb-4 flex items-center justify-between rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-700">
+          <span>{syncError}</span>
+          <button type="button" onClick={() => setSyncError(null)} className="ml-4 text-orange-600 hover:text-orange-800 font-bold">✕</button>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-slate-500">Cargando órdenes…</p>
       ) : (
@@ -154,17 +210,9 @@ export default function OrdersPage() {
                 return (
                   <tr key={order.id} className="hover:bg-slate-50">
                     <td className={`${cellClass} font-medium text-slate-900`}>
-                      <div className="flex flex-col">
+                      <div className="flex flex-col gap-0.5">
                         <span>{order.dropiOrderId || 'Borrador'}</span>
-                        <span
-                          className={`inline-block w-fit text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${
-                            order.status === 'CONFIRMED_DROPI'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {order.status === 'CONFIRMED_DROPI' ? 'En Dropi' : order.status}
-                        </span>
+                        <StatusBadge status={order.status} />
                       </div>
                     </td>
                     <td className={cellClass}>
@@ -198,6 +246,17 @@ export default function OrdersPage() {
                         >
                           Ver Detalle
                         </button>
+                        {canSync(order) && (
+                          <button
+                            type="button"
+                            onClick={() => handleSync(order)}
+                            disabled={syncing === order.id}
+                            title="Sincronizar datos desde Dropi"
+                            className="rounded-md border border-sky-200 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50 disabled:opacity-50"
+                          >
+                            {syncing === order.id ? '…' : '↻ Sync'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setEditing(order)}

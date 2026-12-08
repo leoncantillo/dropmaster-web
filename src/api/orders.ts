@@ -185,3 +185,8 @@ export async function syncOrderFromDropi(id: string): Promise<Order> {
   const res = await apiClient.post<ApiResponse<Order>>(`/orders/${id}/sync-dropi`, {});
   return res.data.data;
 }
+
+export async function dispatchOrderToDropi(id: string): Promise<Order> {
+  const res = await apiClient.post<ApiResponse<Order>>(`/orders/${id}/dispatch-dropi`, {});
+  return res.data.data;
+}

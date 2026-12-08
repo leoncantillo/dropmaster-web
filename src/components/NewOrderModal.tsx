@@ -69,6 +69,7 @@ export default function NewOrderModal({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
+  const [discountPercent, setDiscountPercent] = useState('0');
   const [notes, setNotes] = useState('');
 
   // Feedback states
@@ -310,6 +311,12 @@ export default function NewOrderModal({
       return;
     }
 
+    const discount = discountPercent.trim() === '' ? 0 : Number(discountPercent);
+    if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+      setError('El descuento debe ser un número entre 0 y 100.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const created = await createAndDispatchOrder({
@@ -324,6 +331,7 @@ export default function NewOrderModal({
         carrierName: selectedCarrier?.carrierName,
         quotedShippingFee: quoteResult?.originalShippingFee,
         shippingFee: effectiveShippingFee,
+        discountPercentage: discount / 100,
         notes: notes.trim() ? notes.trim() : null,
         items: orderItems.map((i) => ({
           productId: i.productId,
@@ -786,18 +794,36 @@ export default function NewOrderModal({
                 </div>
               </div>
 
-              <div className="mb-3">
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Dirección de Entrega Exacta *
-                </label>
-                <input
-                  type="text"
-                  value={customerAddress}
-                  onChange={(e) => setCustomerAddress(e.target.value)}
-                  className={inputClass}
-                  placeholder="Ej. Calle 45 # 12-34 Barrio Manga"
-                  required
-                />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Dirección de Entrega Exacta *
+                  </label>
+                  <input
+                    type="text"
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    className={inputClass}
+                    placeholder="Ej. Calle 45 # 12-34 Barrio Manga"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Descuento Aplicado (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(e.target.value)}
+                    className={inputClass}
+                    placeholder="0"
+                  />
+                </div>
               </div>
 
               <div>

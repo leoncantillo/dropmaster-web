@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteOrder, listOrders, syncOrderFromDropi } from '../api/orders';
+import { deleteOrder, dispatchOrderToDropi, listOrders, syncOrderFromDropi } from '../api/orders';
 import type { Order } from '../api/orders';
 import { getErrorMessage } from '../api/client';
 import { formatCOP } from '../utils/format';
@@ -63,6 +63,7 @@ export default function OrdersPage() {
   const [deleting, setDeleting] = useState<Order | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null); // order id being synced
+  const [dispatching, setDispatching] = useState<string | null>(null); // order id being dispatched
   const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -132,6 +133,27 @@ export default function OrdersPage() {
   /** Returns true if the order has a real Dropi numeric ID and can be synced. */
   function canSync(order: Order): boolean {
     return Boolean(order.dropiOrderId && /^\d+$/.test(order.dropiOrderId));
+  }
+
+  /** Returns true if the order is pending dispatch or failed dispatch and can be sent to Dropi. */
+  function canDispatch(order: Order): boolean {
+    return order.status === 'PENDING_DROPI' || order.status === 'ERROR_DROPI_DISPATCH';
+  }
+
+  async function handleDispatch(order: Order) {
+    setDispatching(order.id);
+    setSyncError(null);
+    try {
+      const updated = await dispatchOrderToDropi(order.id);
+      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      setViewingDetail((prev) => (prev?.id === updated.id ? updated : prev));
+    } catch (err) {
+      setSyncError(
+        getErrorMessage(err, 'No se pudo enviar la orden a Dropi.')
+      );
+    } finally {
+      setDispatching(null);
+    }
   }
 
   return (
@@ -246,6 +268,17 @@ export default function OrdersPage() {
                         >
                           Ver Detalle
                         </button>
+                        {canDispatch(order) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDispatch(order)}
+                            disabled={dispatching === order.id}
+                            title="Enviar orden a Dropi"
+                            className="rounded-md border border-orange-300 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-800 hover:bg-orange-100 disabled:opacity-50"
+                          >
+                            {dispatching === order.id ? 'Enviando…' : 'Enviar a Dropi'}
+                          </button>
+                        )}
                         {canSync(order) && (
                           <button
                             type="button"

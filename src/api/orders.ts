@@ -121,6 +121,7 @@ export interface CreateAndDispatchOrderDTO {
   carrierName?: string;
   quotedShippingFee?: number;
   shippingFee?: number;
+  discountPercentage?: number;
   notes?: string | null;
   items: QuoteOrderItemInput[];
 }

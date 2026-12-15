@@ -6,6 +6,7 @@ import {
   listDepartments,
   listCities,
   createAndDispatchOrder,
+  getCustomerFingerprintProfile,
 } from '../api/orders';
 import type {
   Order,
@@ -13,6 +14,7 @@ import type {
   CityItem,
   CarrierQuote,
   QuoteShippingResult,
+  CustomerFingerprintProfile,
 } from '../api/orders';
 import { listProducts } from '../api/products';
 import type { Product } from '../api/products';
@@ -71,6 +73,10 @@ export default function NewOrderModal({
   const [customerAddress, setCustomerAddress] = useState('');
   const [discountPercent, setDiscountPercent] = useState('0');
   const [notes, setNotes] = useState('');
+
+  // Customer Fingerprint (Anti-fraude)
+  const [fingerprintProfile, setFingerprintProfile] = useState<CustomerFingerprintProfile | null>(null);
+  const [checkingFingerprint, setCheckingFingerprint] = useState(false);
 
   // Feedback states
   const [copiedMessage, setCopiedMessage] = useState(false);
@@ -283,6 +289,25 @@ export default function NewOrderModal({
       setTimeout(() => setCopiedMessage(false), 2500);
     } catch {
       // Fallback
+    }
+  }
+
+  async function handleCheckFingerprint() {
+    const phone = customerPhone.replace(/\D/g, '');
+    if (phone.length < 7) {
+      setError('Ingresa un teléfono válido (mínimo 7 dígitos) para consultar el perfil de riesgo.');
+      return;
+    }
+
+    setCheckingFingerprint(true);
+    setError(null);
+    try {
+      const profile = await getCustomerFingerprintProfile(phone);
+      setFingerprintProfile(profile);
+    } catch (err) {
+      setError(getErrorMessage(err, 'No se pudo consultar el perfil de riesgo del cliente.'));
+    } finally {
+      setCheckingFingerprint(false);
     }
   }
 
@@ -783,16 +808,61 @@ export default function NewOrderModal({
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Teléfono / WhatsApp *
                   </label>
-                  <input
-                    type="tel"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className={inputClass}
-                    placeholder="Ej. 3001234567"
-                    required
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className={`${inputClass} flex-1`}
+                      placeholder="Ej. 3001234567"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCheckFingerprint}
+                      disabled={checkingFingerprint || customerPhone.replace(/\D/g, '').length < 7}
+                      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap"
+                      title="Consultar perfil de riesgo del comprador en Dropi"
+                    >
+                      {checkingFingerprint ? '⟳' : '🛡 Verificar Riesgo'}
+                    </button>
+                  </div>
                 </div>
               </div>
+
+              {/* Fingerprint Profile Results */}
+              {fingerprintProfile && (
+                <div className={`mt-3 p-3 rounded-md border ${
+                  fingerprintProfile.risk_label === 'ALTO_RIESGO' ? 'border-red-300 bg-red-50' :
+                  fingerprintProfile.risk_label === 'MEDIO_RIESGO' ? 'border-amber-300 bg-amber-50' :
+                  'border-emerald-300 bg-emerald-50'
+                } text-xs`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-semibold text-slate-900">Perfil de Riesgo (Anti-fraude Dropi)</span>
+                    <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
+                      fingerprintProfile.risk_label === 'ALTO_RIESGO' ? 'bg-red-100 text-red-800' :
+                      fingerprintProfile.risk_label === 'MEDIO_RIESGO' ? 'bg-amber-100 text-amber-800' :
+                      'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {fingerprintProfile.risk_label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-slate-700">
+                    <div>
+                      <span className="font-medium">Tipo de comprador:</span> {fingerprintProfile.buyer_type || '—'}
+                    </div>
+                    <div>
+                      <span className="font-medium">Prob. Entrega:</span> {(fingerprintProfile.delivery_probability * 100).toFixed(0)}%
+                    </div>
+                    <div>
+                      <span className="font-medium">Prob. Devolución:</span> {(fingerprintProfile.return_probability * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    ℹ Esta información es solo para referencia. No bloquea la creación de la orden.
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                 <div className="md:col-span-2">

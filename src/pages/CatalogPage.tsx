@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { deleteProduct, listProducts, syncAllProductsStock, syncProductStock, toggleStock } from '../api/products';
+import { deleteProduct, listProducts, syncAllProductsStock, syncProductStock, toggleStock, exportProductsCsv } from '../api/products';
 import type { Product, ProductFilterParams } from '../api/products';
 import { listSuppliers } from '../api/suppliers';
 import type { Supplier } from '../api/suppliers';
@@ -141,6 +141,23 @@ export default function CatalogPage() {
     }
   }
 
+  async function handleExportCsv() {
+    setError(null);
+    try {
+      const blob = await exportProductsCsv();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `catalogo-dropmaster-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch {
+      setError('No se pudo exportar el catálogo a CSV.');
+    }
+  }
+
   function handleProductCreated(product: Product) {
     setProducts((prev) => [product, ...prev]);
   }
@@ -166,6 +183,13 @@ export default function CatalogPage() {
           Catálogo de Productos
         </h1>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="rounded-md border border-emerald-300 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+          >
+            Exportar CSV
+          </button>
           <button
             type="button"
             onClick={handleSyncAll}

@@ -191,3 +191,18 @@ export async function dispatchOrderToDropi(id: string): Promise<Order> {
   const res = await apiClient.post<ApiResponse<Order>>(`/orders/${id}/dispatch-dropi`, {});
   return res.data.data;
 }
+
+export interface CustomerFingerprintProfile {
+  buyer_type: string;
+  risk_label: string;
+  delivery_probability: number;
+  return_probability: number;
+  [key: string]: unknown;
+}
+
+export async function getCustomerFingerprintProfile(phone: string): Promise<CustomerFingerprintProfile> {
+  const res = await apiClient.get<ApiResponse<CustomerFingerprintProfile>>('/orders/customer-fingerprint', {
+    params: { phone },
+  });
+  return res.data.data;
+}

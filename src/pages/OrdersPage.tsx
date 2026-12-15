@@ -222,6 +222,7 @@ export default function OrdersPage() {
                 <th className={headerCellClass}>Total Venta</th>
                 <th className={headerCellClass}>Flete Cobrado</th>
                 <th className={headerCellClass}>Transportadora</th>
+                <th className={headerCellClass}>Descuento</th>
                 <th className={headerCellClass}>Fecha</th>
                 <th className={`${headerCellClass} text-right`} aria-label="Acciones">Acciones</th>
               </tr>
@@ -256,6 +257,24 @@ export default function OrdersPage() {
                     <td className={cellClass}>
                       {order.carrierName || '—'}
                     </td>
+                    <td className={cellClass}>
+                      {order.discountPercentage != null && order.discountPercentage > 0 ? (
+                        <>
+                          <span className={`font-medium ${
+                            order.discountPercentage > 0.2 ? 'text-red-600' : 'text-slate-900'
+                          }`}>
+                            {(order.discountPercentage * 100).toFixed(1)}%
+                          </span>
+                          {order.discountPercentage > 0.2 && (
+                            <span className="ml-1 inline-block text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-red-100 text-red-800">
+                              ¡Alto!
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
                     <td className={`${cellClass} text-xs text-slate-500`}>
                       {formatDateTime(order.createdAt)}
                     </td>
@@ -268,6 +287,17 @@ export default function OrdersPage() {
                         >
                           Ver Detalle
                         </button>
+                        {order.dropiOrderId && /^\d+$/.test(order.dropiOrderId) && (
+                          <a
+                            href={`https://app.dropi.co/orders/${order.dropiOrderId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Ver en Dropi"
+                            className="rounded-md border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100 inline-flex items-center"
+                          >
+                            🔗 Dropi
+                          </a>
+                        )}
                         {canDispatch(order) && (
                           <button
                             type="button"

@@ -140,3 +140,10 @@ export async function updateProduct(
 export async function deleteProduct(productId: string): Promise<void> {
   await apiClient.delete<ApiResponse<void>>(`/products/${productId}`);
 }
+
+export async function exportProductsCsv(): Promise<Blob> {
+  const res = await apiClient.get('/products/export/csv', {
+    responseType: 'blob',
+  });
+  return res.data;
+}

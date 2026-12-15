@@ -7,7 +7,6 @@ import { formatCOP } from '../utils/format';
 import NewProductModal from '../components/NewProductModal';
 import EditProductModal from '../components/EditProductModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import DropiCatalogImportModal from '../components/DropiCatalogImportModal';
 
 const headerCellClass =
   'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500';
@@ -27,7 +26,6 @@ export default function CatalogPage() {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [dropiImportOpen, setDropiImportOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [syncingProductId, setSyncingProductId] = useState<string | null>(null);
@@ -199,13 +197,6 @@ export default function CatalogPage() {
             className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {syncingAll ? 'Sincronizando…' : 'Sincronizar Stock con Dropi'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setDropiImportOpen(true)}
-            className="rounded-md border border-sky-300 px-4 py-2 text-sm font-medium text-sky-700 hover:bg-sky-50"
-          >
-            🔍 Importar de Dropi
           </button>
           <button
             type="button"
@@ -529,13 +520,6 @@ export default function CatalogPage() {
           }
           onClose={() => setDeleting(null)}
           onConfirm={handleDeleteProduct}
-        />
-      )}
-
-      {dropiImportOpen && (
-        <DropiCatalogImportModal
-          onClose={() => setDropiImportOpen(false)}
-          onSuccess={handleProductCreated}
         />
       )}
     </div>

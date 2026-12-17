@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   deactivateProduct,
   deleteProduct,
@@ -24,6 +24,8 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import DropiCatalogImportModal from '../components/DropiCatalogImportModal';
 import ResolveMissingProductsModal from '../components/ResolveMissingProductsModal';
 import RowActionsMenu from '../components/RowActionsMenu';
+import SortMenu from '../components/SortMenu';
+import type { SortDirection, SortField } from '../components/SortMenu';
 
 const headerCellClass =
   'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500';
@@ -42,6 +44,27 @@ const badgeRed = 'bg-red-100 text-red-800 border-red-200';
 const badgeAmber = 'bg-amber-100 text-amber-800 border-amber-200';
 const badgeGreen = 'bg-emerald-100 text-emerald-800 border-emerald-200';
 const badgeSlate = 'bg-slate-100 text-slate-700 border-slate-200';
+
+function compareProducts(
+  a: Product,
+  b: Product,
+  field: SortField
+): number {
+  switch (field) {
+    case 'name':
+      return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+    case 'supplierPrice':
+      return a.supplierPrice - b.supplierPrice;
+    case 'salePrice':
+      return a.pricing.suggestedSalePrice - b.pricing.suggestedSalePrice;
+    case 'profit':
+      return a.pricing.calculatedProfit - b.pricing.calculatedProfit;
+    case 'stock':
+      return a.stockQuantity - b.stockQuantity;
+    case 'createdAt':
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+  }
+}
 
 function getAvailabilityBadge(product: Product): AvailabilityBadge {
   if (product.dropiMissingAt) {
@@ -89,6 +112,17 @@ export default function CatalogPage() {
   const [expandedProductIds, setExpandedProductIds] = useState<Set<string>>(new Set());
   const [showInactive, setShowInactive] = useState(false);
   const [missingProducts, setMissingProducts] = useState<MissingDropiProduct[]>([]);
+  const [sortField, setSortField] = useState<SortField>('createdAt');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+
+  const sortedProducts = useMemo(() => {
+    const factor = sortDirection === 'asc' ? 1 : -1;
+    return [...products].sort((a, b) => {
+      const primary = compareProducts(a, b, sortField);
+      if (primary !== 0) return primary * factor;
+      return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+    });
+  }, [products, sortField, sortDirection]);
 
   function toggleExpandProduct(id: string) {
     setExpandedProductIds((prev) => {
@@ -458,6 +492,12 @@ export default function CatalogPage() {
           <option value="in_stock">Disponibles</option>
           <option value="out_of_stock">Agotados</option>
         </select>
+        <SortMenu
+          field={sortField}
+          direction={sortDirection}
+          onFieldChange={setSortField}
+          onDirectionChange={setSortDirection}
+        />
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input
             type="checkbox"
@@ -503,7 +543,7 @@ export default function CatalogPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {products.map((product) => {
+              {sortedProducts.map((product) => {
                 const hasVariations = product.variations && product.variations.length > 0;
                 const isExpanded = expandedProductIds.has(product.id);
                 const availability = getAvailabilityBadge(product);

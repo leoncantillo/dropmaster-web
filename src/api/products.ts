@@ -30,6 +30,8 @@ export interface ProductVariation {
   updatedAt: string;
 }
 
+export type ProductInactiveReason = 'OUT_OF_STOCK' | 'DROPI_MISSING' | 'MANUAL';
+
 export interface Product {
   id: string;
   supplierId: string;
@@ -41,11 +43,19 @@ export interface Product {
   inStock: boolean;
   stockStatus: 'in_stock' | 'low_stock' | 'out_of_stock';
   isActive: boolean;
+  inactiveReason: ProductInactiveReason | null;
+  dropiMissingAt: string | null;
   pricing: ProductPricing;
   variations: ProductVariation[];
   supplier?: ProductSupplier;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MissingDropiProduct {
+  id: string;
+  name: string;
+  dropiId: string;
 }
 
 export interface ProductVariationInput {
@@ -74,6 +84,7 @@ export interface ProductFilterParams {
   search?: string;
   supplierId?: string;
   stockStatus?: 'all' | 'in_stock' | 'out_of_stock';
+  includeInactive?: boolean;
 }
 
 export interface UpdateProductDTO {
@@ -108,12 +119,26 @@ export async function toggleStock(productId: string): Promise<Product> {
   return res.data.data;
 }
 
+export async function deactivateProduct(
+  productId: string,
+  reason: 'MANUAL' | 'DROPI_MISSING' = 'MANUAL'
+): Promise<Product> {
+  const res = await apiClient.patch<ApiResponse<Product>>(
+    `/products/${productId}/deactivate`,
+    { reason }
+  );
+  return res.data.data;
+}
+
 export interface StockSyncSummary {
   totalProcessed: number;
   updatedCount: number;
   failedCount: number;
   outOfStockCount: number;
   lowStockCount: number;
+  deactivatedCount: number;
+  reactivatedCount: number;
+  missingProducts: MissingDropiProduct[];
 }
 
 export async function syncProductStock(productId: string): Promise<Product> {

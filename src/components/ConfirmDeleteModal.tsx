@@ -6,6 +6,8 @@ interface ConfirmDeleteModalProps {
   title: string;
   message: ReactNode;
   confirmLabel?: string;
+  confirmingLabel?: string;
+  confirmClassName?: string;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }
@@ -14,6 +16,8 @@ export default function ConfirmDeleteModal({
   title,
   message,
   confirmLabel = 'Eliminar',
+  confirmingLabel = 'Eliminando…',
+  confirmClassName = 'bg-red-600 text-white hover:bg-red-500',
   onClose,
   onConfirm,
 }: ConfirmDeleteModalProps) {
@@ -69,9 +73,9 @@ export default function ConfirmDeleteModal({
             type="button"
             onClick={handleConfirm}
             disabled={submitting}
-            className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className={`rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${confirmClassName}`}
           >
-            {submitting ? 'Eliminando…' : confirmLabel}
+            {submitting ? confirmingLabel : confirmLabel}
           </button>
         </div>
       </div>

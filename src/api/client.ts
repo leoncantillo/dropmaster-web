@@ -30,3 +30,15 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     ? message
     : fallback;
 }
+
+/**
+ * Returns the machine-readable error code sent by the API (for example
+ * DROPI_PRODUCT_NOT_FOUND), when present.
+ */
+export function getApiErrorCode(error: unknown): string | undefined {
+  const maybe = error as
+    | { response?: { data?: { code?: unknown } } }
+    | undefined;
+  const code = maybe?.response?.data?.code;
+  return typeof code === 'string' && code.length > 0 ? code : undefined;
+}

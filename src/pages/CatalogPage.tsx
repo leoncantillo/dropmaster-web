@@ -23,6 +23,7 @@ import EditProductModal from '../components/EditProductModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import DropiCatalogImportModal from '../components/DropiCatalogImportModal';
 import ResolveMissingProductsModal from '../components/ResolveMissingProductsModal';
+import RowActionsMenu from '../components/RowActionsMenu';
 
 const headerCellClass =
   'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500';
@@ -554,78 +555,25 @@ export default function CatalogPage() {
                         </span>
                       </td>
                       <td className={`${cellClass} text-right`}>
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {product.dropiId && (
-                            <button
-                              type="button"
-                              onClick={() => handleSyncProduct(product.id)}
-                              disabled={syncingProductId === product.id}
-                              className="rounded-md border border-sky-300 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {syncingProductId === product.id ? 'Sincronizando…' : 'Sync Dropi'}
-                            </button>
-                          )}
-                          {product.dropiMissingAt && product.isActive && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setMissingProducts([
-                                  {
-                                    id: product.id,
-                                    name: product.name,
-                                    dropiId: product.dropiId ?? '',
-                                  },
-                                ])
-                              }
-                              className="rounded-md border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50"
-                            >
-                              Resolver
-                            </button>
-                          )}
-                          {!product.isActive && (
-                            <button
-                              type="button"
-                              onClick={() => handleReactivateProduct(product.id)}
-                              className="rounded-md border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-                            >
-                              Reactivar
-                            </button>
-                          )}
-                          {product.isActive && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleStock(product.id)}
-                                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                              >
-                                Alternar Stock
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeactivating(product)}
-                                className="rounded-md border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50"
-                              >
-                                Desactivar
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setEditing(product)}
-                            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            Editar
-                          </button>
-                          {!product.isActive && (
-                            <button
-                              type="button"
-                              onClick={() => setDeleting(product)}
-                              className="rounded-md border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                            >
-                              Eliminar
-                            </button>
-                          )}
-                        </div>
+                        <RowActionsMenu
+                          product={product}
+                          syncing={syncingProductId === product.id}
+                          onSync={() => handleSyncProduct(product.id)}
+                          onEdit={() => setEditing(product)}
+                          onToggleStock={() => handleToggleStock(product.id)}
+                          onDeactivate={() => setDeactivating(product)}
+                          onReactivate={() => handleReactivateProduct(product.id)}
+                          onResolve={() =>
+                            setMissingProducts([
+                              {
+                                id: product.id,
+                                name: product.name,
+                                dropiId: product.dropiId ?? '',
+                              },
+                            ])
+                          }
+                          onDelete={() => setDeleting(product)}
+                        />
                       </td>
                     </tr>
                     {isExpanded && hasVariations && (

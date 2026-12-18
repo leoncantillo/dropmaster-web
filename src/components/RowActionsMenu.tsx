@@ -9,10 +9,12 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Product } from '../api/products';
+import { buildDropiProductUrl } from '../utils/dropi';
 import {
   ArchiveIcon,
   ArrowsRightLeftIcon,
   EditIcon,
+  LinkIcon,
   MoreVerticalIcon,
   RestoreIcon,
   SyncIcon,
@@ -79,6 +81,9 @@ export default function RowActionsMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const menuId = useId();
+  const dropiProductUrl = product.dropiId
+    ? buildDropiProductUrl(product.dropiId, product.name)
+    : null;
 
   const items: MenuItem[] = [];
 
@@ -93,6 +98,15 @@ export default function RowActionsMenu({
 
   if (!isWide) {
     const quickItems: MenuItem[] = [];
+    if (dropiProductUrl) {
+      quickItems.push({
+        id: 'open-dropi',
+        label: 'Abrir en Dropi',
+        icon: <LinkIcon />,
+        onSelect: () =>
+          window.open(dropiProductUrl, '_blank', 'noopener,noreferrer'),
+      });
+    }
     if (product.dropiId) {
       quickItems.push({
         id: 'sync',
@@ -275,6 +289,19 @@ export default function RowActionsMenu({
 
   return (
     <div className="flex items-center justify-end gap-1.5">
+      {isWide && dropiProductUrl && (
+        <a
+          href={dropiProductUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Abrir en Dropi"
+          aria-label={`Abrir ${product.name} en Dropi`}
+          className={`${quickButtonClass} border-sky-300 text-sky-700 hover:bg-sky-50`}
+        >
+          <LinkIcon />
+        </a>
+      )}
+
       {isWide && product.dropiId && (
         <button
           type="button"

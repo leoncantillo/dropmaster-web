@@ -8,6 +8,8 @@ import { listSuppliers } from '../api/suppliers';
 import type { Supplier } from '../api/suppliers';
 import { getErrorMessage } from '../api/client';
 import { formatCOP } from '../utils/format';
+import { buildDropiProductUrl } from '../utils/dropi';
+import { LinkIcon } from './icons';
 
 interface DropiCatalogImportModalProps {
   onClose: () => void;
@@ -297,7 +299,22 @@ export default function DropiCatalogImportModal({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">ID Dropi / SKU</label>
-                <p className="text-slate-700">{selectedProduct.id} / {selectedProduct.sku}</p>
+                <p className="flex items-center gap-1.5 text-slate-700">
+                  <span>{selectedProduct.id} / {selectedProduct.sku}</span>
+                  <a
+                    href={buildDropiProductUrl(
+                      String(selectedProduct.id),
+                      selectedProduct.name
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Abrir en Dropi"
+                    aria-label={`Abrir ${selectedProduct.name} en Dropi`}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-sky-300 text-sky-700 hover:bg-sky-50"
+                  >
+                    <LinkIcon className="h-3.5 w-3.5" />
+                  </a>
+                </p>
               </div>
               <div className="md:col-span-2">
                 <label className="block text-xs font-medium text-slate-600 mb-1">Categorías</label>

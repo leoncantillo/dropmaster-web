@@ -37,6 +37,28 @@ interface SelectedItem {
   originalUnitPrice: number;
 }
 
+
+/** Explains why a quote is an estimate instead of a live Dropi quote. */
+function describeQuoteStatus(res: QuoteShippingResult): string | null {
+  const estimate = 'Se aplicó el flete promedio de Configuración, que puedes ajustar manualmente.';
+  switch (res.quoteStatus) {
+    case 'QUOTED':
+      return null;
+    case 'NO_CARRIERS':
+      return `Ninguna transportadora de Dropi puede cotizar este envío (ver motivos abajo). ${estimate}`;
+    case 'CITY_NOT_RESOLVED':
+      return `${res.quoteMessage ?? 'Dropi no reconoce la ciudad de destino.'} ${estimate}`;
+    case 'DROPI_ERROR':
+      return `Dropi respondió con un error: ${res.quoteMessage ?? 'error desconocido'}. ${estimate}`;
+    case 'NOT_CONNECTED':
+      return `Dropi no está conectado, así que no se cotizó en línea. ${estimate}`;
+    case 'NO_DROPI_PRODUCTS':
+      return `Ningún producto de la orden está vinculado a Dropi. ${estimate}`;
+    default:
+      return estimate;
+  }
+}
+
 export default function NewOrderModal({
   onClose,
   onSuccess,
@@ -240,11 +262,8 @@ export default function NewOrderModal({
       setQuoteResult(res);
       if (res.carrierQuotes && res.carrierQuotes.length > 0) {
         setSelectedCarrier(res.carrierQuotes[0]);
-      } else {
-        setQuoteNotice(
-          'Dropi no devolvió transportadoras en línea (posible falta de conexión o cobertura). Se aplicó el flete estándar, el cual puedes ajustar manualmente.'
-        );
       }
+      setQuoteNotice(describeQuoteStatus(res));
       setManualShippingFee(String(res.roundedShippingFee));
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo obtener la cotización de envío con Dropi.'));
@@ -708,7 +727,11 @@ export default function NewOrderModal({
                 <div className="mt-3 rounded-md bg-white border border-sky-200 p-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-2 mb-2">
                     <div>
-                      <span className="text-slate-500">Flete Base Cotizado: </span>
+                      <span className="text-slate-500">
+                        {quoteResult.quoteStatus === 'QUOTED'
+                          ? 'Flete Base Cotizado: '
+                          : 'Flete Estimado (promedio): '}
+                      </span>
                       <span className="font-medium">{formatCOP(quoteResult.originalShippingFee)}</span>
                       <span className="mx-2 text-slate-300">|</span>
                       <span className="text-slate-500">Flete Cobrado (+1.000 sup): </span>
@@ -756,6 +779,21 @@ export default function NewOrderModal({
                         ))}
                       </div>
                     </div>
+                  )}
+
+                  {quoteResult.unavailableCarriers?.length > 0 && (
+                    <details className="mt-2 text-slate-600">
+                      <summary className="cursor-pointer text-slate-500">
+                        Transportadoras no disponibles ({quoteResult.unavailableCarriers.length})
+                      </summary>
+                      <ul className="mt-1 space-y-0.5 pl-4 list-disc">
+                        {quoteResult.unavailableCarriers.map((u) => (
+                          <li key={u.carrierName}>
+                            <span className="font-medium">{u.carrierName}:</span> {u.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
                 </div>
               )}

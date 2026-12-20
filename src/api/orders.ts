@@ -87,6 +87,23 @@ export interface QuoteShippingDTO {
   items: QuoteOrderItemInput[];
 }
 
+/**
+ * QUOTED: live Dropi quote. Any other status means the fee is the configured
+ * average freight (an estimate) and the status/message say why.
+ */
+export type ShippingQuoteStatus =
+  | 'QUOTED'
+  | 'NO_CARRIERS'
+  | 'CITY_NOT_RESOLVED'
+  | 'DROPI_ERROR'
+  | 'NOT_CONNECTED'
+  | 'NO_DROPI_PRODUCTS';
+
+export interface UnavailableCarrier {
+  carrierName: string;
+  reason: string;
+}
+
 export interface QuoteShippingResult {
   originalShippingFee: number;
   roundedShippingFee: number;
@@ -106,6 +123,9 @@ export interface QuoteShippingResult {
   }>;
   customerMessage: string;
   carrierQuotes: CarrierQuote[];
+  unavailableCarriers: UnavailableCarrier[];
+  quoteStatus: ShippingQuoteStatus;
+  quoteMessage: string | null;
 }
 
 export interface CreateAndDispatchOrderDTO {

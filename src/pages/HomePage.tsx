@@ -11,6 +11,7 @@ function toPercent(decimal: number): string {
 export default function HomePage() {
   const [profitMargin, setProfitMargin] = useState('');
   const [returnRate, setReturnRate] = useState('');
+  const [averageShippingCost, setAverageShippingCost] = useState('');
   const [currency, setCurrency] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,6 +25,7 @@ export default function HomePage() {
         if (cancelled) return;
         setProfitMargin(toPercent(cfg.profitMarginTarget));
         setReturnRate(toPercent(cfg.returnRate));
+        setAverageShippingCost(String(cfg.averageShippingCost));
         setCurrency(cfg.currency);
       })
       .catch(() => {
@@ -46,6 +48,7 @@ export default function HomePage() {
 
     const margin = Number(profitMargin);
     const ret = Number(returnRate);
+    const avgShipping = Number(averageShippingCost);
 
     if (!Number.isFinite(margin) || margin < 0) {
       setError('El margen de utilidad debe ser un número mayor o igual a 0.');
@@ -53,6 +56,10 @@ export default function HomePage() {
     }
     if (!Number.isFinite(ret) || ret < 0 || ret >= 100) {
       setError('La tasa de retorno debe estar entre 0% y 100%.');
+      return;
+    }
+    if (!Number.isFinite(avgShipping) || avgShipping < 0) {
+      setError('El flete promedio debe ser un número mayor o igual a 0.');
       return;
     }
     if (!currency.trim()) {
@@ -65,6 +72,7 @@ export default function HomePage() {
       await updatePricingConfig({
         profitMarginTarget: margin / 100,
         returnRate: ret / 100,
+        averageShippingCost: avgShipping,
         currency: currency.trim(),
       });
       setSuccess(true);
@@ -145,6 +153,24 @@ export default function HomePage() {
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">
+                Flete promedio ({currency || 'COP'})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                value={averageShippingCost}
+                onChange={(e) => setAverageShippingCost(e.target.value)}
+                className={inputClass}
+                required
+              />
+              <span className="mt-1 block text-xs text-slate-500">
+                Se suma al precio declarado al cotizar con Dropi y se usa como
+                flete estimado si Dropi no cotiza. No cambia el precio de catálogo.
+              </span>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">
                 Moneda
               </label>
               <input
@@ -166,8 +192,8 @@ export default function HomePage() {
                 PVP = (Costo × (1 + Margen)) / (1 − Tasa de retorno)
               </span>
               <span className="mt-1 block text-xs text-slate-500">
-                La tasa de retorno se absorbe en el precio de catálogo; no se
-                aplica un flete promedio global.
+                La tasa de retorno se absorbe en el precio de catálogo; el flete
+                promedio no forma parte de ese precio.
               </span>
             </div>
             <div className="mt-4 flex justify-end">

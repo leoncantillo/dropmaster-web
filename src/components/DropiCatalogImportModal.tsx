@@ -190,13 +190,13 @@ export default function DropiCatalogImportModal({
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
             <div className="md:col-span-2">
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                Buscar por nombre, SKU o ID
+                Buscar por nombre o ID
               </label>
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ej: camisa, PROD-123, 12345..."
+                placeholder="Ej: camisa, 2394423..."
                 className={inputClass}
                 autoFocus
               />

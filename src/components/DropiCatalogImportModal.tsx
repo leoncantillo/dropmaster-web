@@ -11,6 +11,23 @@ import { formatCOP } from '../utils/format';
 import { buildDropiProductUrl } from '../utils/dropi';
 import { LinkIcon } from './icons';
 
+/** Formats a price, or the variations' range when they have their own prices. */
+function formatPriceRange(parentPrice: number, variationPrices: Array<number | undefined>): string {
+  const prices = variationPrices.filter((p): p is number => p !== undefined && p > 0);
+  if (prices.length === 0) return parentPrice > 0 ? formatCOP(parentPrice) : '—';
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  return low === high ? formatCOP(low) : `${formatCOP(low)} – ${formatCOP(high)}`;
+}
+
+function formatCost(product: DropiProduct): string {
+  return formatPriceRange(product.salePrice, product.variations.map((v) => v.salePrice));
+}
+
+function formatSuggested(product: DropiProduct): string {
+  return formatPriceRange(product.suggestedPrice, product.variations.map((v) => v.suggestedPrice));
+}
+
 interface DropiCatalogImportModalProps {
   onClose: () => void;
   onSuccess: (product: Product) => void;
@@ -59,30 +76,43 @@ export default function DropiCatalogImportModal({
     };
   }, []);
 
+  const min = minPrice === '' ? undefined : Number(minPrice);
+  const max = maxPrice === '' ? undefined : Number(maxPrice);
+  const invalidRange = min !== undefined && max !== undefined && min > max;
+
   // Debounced search
   useEffect(() => {
+    const search = searchQuery.trim();
+    setSearchError(null);
+    if (!search || invalidRange) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+
+    // Ignores responses that arrive after the search or the filters changed
+    let cancelled = false;
+    setSearching(true);
     const timer = setTimeout(() => {
-      if (!searchQuery.trim()) {
-        setSearchResults([]);
-        return;
-      }
-      setSearching(true);
-      setSearchError(null);
-      searchDropiCatalog({ search: searchQuery.trim(), pageSize: 20 })
+      searchDropiCatalog({ search, minPrice: min, maxPrice: max, pageSize: 20 })
         .then((results) => {
-          setSearchResults(results);
+          if (!cancelled) setSearchResults(results);
         })
         .catch(() => {
+          if (cancelled) return;
           setSearchError('No se pudo buscar en el catálogo de Dropi.');
           setSearchResults([]);
         })
         .finally(() => {
-          setSearching(false);
+          if (!cancelled) setSearching(false);
         });
     }, 300);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, min, max, invalidRange]);
 
   function getVariationDisplayName(v: DropiProductVariation): string {
     if (v.attributes && Object.keys(v.attributes).length > 0) {
@@ -211,6 +241,12 @@ export default function DropiCatalogImportModal({
             </div>
           )}
 
+          {invalidRange && (
+            <div className="mt-2 text-sm text-red-600">
+              El precio mínimo no puede ser mayor que el máximo.
+            </div>
+          )}
+
           {searchError && (
             <div className="mt-2 text-sm text-red-600">{searchError}</div>
           )}
@@ -252,10 +288,10 @@ export default function DropiCatalogImportModal({
                         {product.sku} / {product.id}
                       </td>
                       <td className="px-2 py-1.5 text-right text-slate-700">
-                        {formatCOP(product.salePrice)}
+                        {formatCost(product)}
                       </td>
                       <td className="px-2 py-1.5 text-right font-medium text-slate-900">
-                        {formatCOP(product.suggestedPrice)}
+                        {formatSuggested(product)}
                       </td>
                       <td className="px-2 py-1.5 text-center">
                         <span
@@ -280,7 +316,7 @@ export default function DropiCatalogImportModal({
             </div>
           )}
 
-          {searchQuery.trim() && searchResults.length === 0 && !searching && (
+          {searchQuery.trim() && searchResults.length === 0 && !searching && !searchError && !invalidRange && (
             <div className="mt-3 text-center text-sm text-slate-500 py-4">
               No se encontraron productos con esa búsqueda.
             </div>
@@ -322,11 +358,11 @@ export default function DropiCatalogImportModal({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Precio Costo (COP)</label>
-                <p className="font-medium text-slate-900">{formatCOP(selectedProduct.salePrice)}</p>
+                <p className="font-medium text-slate-900">{formatCost(selectedProduct)}</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Precio Sugerido (COP)</label>
-                <p className="font-semibold text-emerald-700">{formatCOP(selectedProduct.suggestedPrice)}</p>
+                <p className="font-semibold text-emerald-700">{formatSuggested(selectedProduct)}</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Stock Total</label>
@@ -347,6 +383,7 @@ export default function DropiCatalogImportModal({
                         <th className="px-2 py-1 text-left">Nombre / Atributos</th>
                         <th className="px-2 py-1 text-left">SKU</th>
                         <th className="px-2 py-1 text-right">P. Costo</th>
+                        <th className="px-2 py-1 text-right">P. Sugerido</th>
                         <th className="px-2 py-1 text-center">Stock</th>
                       </tr>
                     </thead>
@@ -359,6 +396,9 @@ export default function DropiCatalogImportModal({
                           <td className="px-2 py-1 text-slate-600">{v.sku || '—'}</td>
                           <td className="px-2 py-1 text-right text-slate-700">
                             {getVariationPrice(v)}
+                          </td>
+                          <td className="px-2 py-1 text-right text-slate-700">
+                            {v.suggestedPrice ? formatCOP(v.suggestedPrice) : '—'}
                           </td>
                           <td className="px-2 py-1 text-center">
                             <span
@@ -382,73 +422,23 @@ export default function DropiCatalogImportModal({
           <div className="rounded-lg border border-emerald-200 p-4 bg-emerald-50/40 mb-6">
             <h3 className="font-semibold text-emerald-950 text-sm mb-3">3. Importar a Dropmaster</h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Proveedor Local * (para asociar el producto)
-                </label>
-                <select
-                  value={selectedSupplierId}
-                  onChange={(e) => setSelectedSupplierId(e.target.value)}
-                  className={inputClass}
-                  disabled={loadingSuppliers}
-                >
-                  <option value="">-- Seleccionar Proveedor --</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Nombre del Producto en Dropmaster
-                </label>
-                <input
-                  type="text"
-                  value={selectedProduct.name}
-                  className={inputClass}
-                  readOnly
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Precio Costo (COP)
-                </label>
-                <input
-                  type="number"
-                  value={selectedProduct.salePrice}
-                  className={inputClass}
-                  readOnly
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Precio Sugerido (COP)
-                </label>
-                <input
-                  type="number"
-                  value={selectedProduct.suggestedPrice}
-                  className={inputClass}
-                  readOnly
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Stock Inicial
-                </label>
-                <input
-                  type="number"
-                  value={selectedProduct.stock}
-                  className={inputClass}
-                  readOnly
-                />
-              </div>
+            <div className="mb-3 max-w-md">
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Proveedor Local * (para asociar el producto)
+              </label>
+              <select
+                value={selectedSupplierId}
+                onChange={(e) => setSelectedSupplierId(e.target.value)}
+                className={inputClass}
+                disabled={loadingSuppliers}
+              >
+                <option value="">-- Seleccionar Proveedor --</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="text-xs text-slate-500 mb-3">

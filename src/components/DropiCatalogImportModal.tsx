@@ -3,7 +3,7 @@ import {
   searchDropiCatalog,
   importFromDropi,
 } from '../api/products';
-import type { DropiProduct, DropiProductVariation, Product } from '../api/products';
+import type { DropiImportResult, DropiProduct, DropiProductVariation } from '../api/products';
 import { listSuppliers } from '../api/suppliers';
 import type { Supplier } from '../api/suppliers';
 import { getErrorMessage } from '../api/client';
@@ -30,7 +30,7 @@ function formatSuggested(product: DropiProduct): string {
 
 interface DropiCatalogImportModalProps {
   onClose: () => void;
-  onSuccess: (product: Product) => void;
+  onSuccess: (result: DropiImportResult) => void;
 }
 
 const inputClass =
@@ -42,6 +42,7 @@ export default function DropiCatalogImportModal({
 }: DropiCatalogImportModalProps) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loadingSuppliers, setLoadingSuppliers] = useState(true);
+  const [suppliersError, setSuppliersError] = useState(false);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,7 +54,7 @@ export default function DropiCatalogImportModal({
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
 
   // Import state
-  const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [newSupplierName, setNewSupplierName] = useState('');
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -61,12 +62,12 @@ export default function DropiCatalogImportModal({
   useEffect(() => {
     let cancelled = false;
     setLoadingSuppliers(true);
-    listSuppliers()
+    listSuppliers(true)
       .then((items) => {
-        if (!cancelled) setSuppliers(items.filter((s) => s.isActive));
+        if (!cancelled) setSuppliers(items);
       })
       .catch(() => {
-        /* ignore */
+        if (!cancelled) setSuppliersError(true);
       })
       .finally(() => {
         if (!cancelled) setLoadingSuppliers(false);
@@ -140,13 +141,16 @@ export default function DropiCatalogImportModal({
   }
 
   async function handleImport() {
-    if (!selectedProductId || !selectedSupplierId) return;
+    if (!selectedProductId) return;
 
     setImporting(true);
     setImportError(null);
     try {
-      const product = await importFromDropi(String(selectedProductId), selectedSupplierId);
-      onSuccess(product);
+      const result = await importFromDropi(
+        String(selectedProductId),
+        isNewSupplier ? newSupplierName.trim() : undefined
+      );
+      onSuccess(result);
       onClose();
     } catch (err) {
       setImportError(getErrorMessage(err, 'No se pudo importar el producto.'));
@@ -156,6 +160,16 @@ export default function DropiCatalogImportModal({
   }
 
   const selectedProduct = searchResults.find((p) => p.id === selectedProductId);
+  const supplier = selectedProduct
+    ? suppliers.find((s) => s.dropiSupplierId === selectedProduct.supplierId)
+    : undefined;
+  const isNewSupplier =
+    selectedProduct !== undefined && !supplier && !loadingSuppliers && !suppliersError;
+
+  function selectProduct(id: number) {
+    setSelectedProductId(id);
+    setNewSupplierName('');
+  }
 
   return (
     <div
@@ -272,14 +286,14 @@ export default function DropiCatalogImportModal({
                       className={`hover:bg-slate-50 cursor-pointer ${
                         selectedProductId === product.id ? 'bg-sky-50' : ''
                       }`}
-                      onClick={() => setSelectedProductId(product.id)}
+                      onClick={() => selectProduct(product.id)}
                     >
                       <td className="px-2 py-1.5 text-center">
                         <input
                           type="radio"
                           name="dropi-product"
                           checked={selectedProductId === product.id}
-                          onChange={() => setSelectedProductId(product.id)}
+                          onChange={() => selectProduct(product.id)}
                           className="text-sky-600"
                         />
                       </td>
@@ -422,24 +436,46 @@ export default function DropiCatalogImportModal({
           <div className="rounded-lg border border-emerald-200 p-4 bg-emerald-50/40 mb-6">
             <h3 className="font-semibold text-emerald-950 text-sm mb-3">3. Importar a Dropmaster</h3>
 
-            <div className="mb-3 max-w-md">
-              <label className="block text-xs font-medium text-slate-600 mb-1">
-                Proveedor Local * (para asociar el producto)
-              </label>
-              <select
-                value={selectedSupplierId}
-                onChange={(e) => setSelectedSupplierId(e.target.value)}
-                className={inputClass}
-                disabled={loadingSuppliers}
-              >
-                <option value="">-- Seleccionar Proveedor --</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {supplier && supplier.isActive && (
+              <p className="mb-3 text-sm text-slate-700">
+                Proveedor: <span className="font-semibold">{supplier.name}</span> (ya registrado)
+              </p>
+            )}
+
+            {supplier && !supplier.isActive && (
+              <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                El proveedor {supplier.name} está inactivo. Actívalo en Proveedores para importar sus productos.
+              </div>
+            )}
+
+            {suppliersError && (
+              <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                No se pudo comprobar si el proveedor ya está registrado. Si no lo está, se registrará al importar.
+              </div>
+            )}
+
+            {isNewSupplier && (
+              <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900">
+                <p className="mb-2">
+                  <span className="font-semibold">Se registrará un proveedor nuevo</span> (ID de Dropi {selectedProduct.supplierId}).
+                </p>
+                <label htmlFor="new-supplier-name" className="block text-xs font-medium mb-1">
+                  Nombre del proveedor (opcional)
+                </label>
+                <input
+                  id="new-supplier-name"
+                  type="text"
+                  maxLength={150}
+                  value={newSupplierName}
+                  onChange={(e) => setNewSupplierName(e.target.value)}
+                  placeholder={`Proveedor Dropi ${selectedProduct.supplierId}`}
+                  className={`${inputClass} max-w-md bg-white`}
+                />
+                <p className="mt-1 text-xs">
+                  Dropi no nos da el nombre. Si ya lo tienes registrado, escríbelo igual y se vinculará.
+                </p>
+              </div>
+            )}
 
             <div className="text-xs text-slate-500 mb-3">
               Se crearán {selectedProduct.variations.length} variante{selectedProduct.variations.length === 1 ? '' : 's'} con sus precios y stock de Dropi.
@@ -462,7 +498,7 @@ export default function DropiCatalogImportModal({
               <button
                 type="button"
                 onClick={handleImport}
-                disabled={importing || !selectedSupplierId || loadingSuppliers}
+                disabled={importing || loadingSuppliers || supplier?.isActive === false}
                 className="rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
                 {importing ? 'Importando…' : 'Importar Producto a Dropmaster'}

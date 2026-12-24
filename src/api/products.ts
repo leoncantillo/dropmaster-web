@@ -211,10 +211,24 @@ export async function searchDropiCatalog(params: {
   return res.data.data;
 }
 
-export async function importFromDropi(dropiId: string, supplierId: string): Promise<Product> {
-  const res = await apiClient.post<ApiResponse<Product>>('/products/dropi/import', {
-    dropiId,
-    supplierId,
-  });
-  return res.data.data;
+export type DropiSupplierMatch = 'existing' | 'linked' | 'created';
+
+export interface DropiImportResult {
+  product: Product;
+  supplierMatch: DropiSupplierMatch;
+}
+
+/** Imports a product; the API assigns (or registers) its Dropi supplier. */
+export async function importFromDropi(
+  dropiId: string,
+  supplierName?: string
+): Promise<DropiImportResult> {
+  const res = await apiClient.post<
+    ApiResponse<Product> & { supplierMatch: DropiSupplierMatch }
+  >(
+    '/products/dropi/import',
+    { dropiId, ...(supplierName && { supplierName }) },
+    { headers: { 'X-Admin-Key': import.meta.env.VITE_ADMIN_API_KEY ?? '' } }
+  );
+  return { product: res.data.data, supplierMatch: res.data.supplierMatch };
 }

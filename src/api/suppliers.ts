@@ -6,6 +6,7 @@ export interface Supplier {
   name: string;
   contactInfo: string | null;
   notes?: string | null;
+  dropiSupplierId?: number | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

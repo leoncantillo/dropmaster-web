@@ -10,6 +10,7 @@ import {
   updateProduct,
 } from '../api/products';
 import type {
+  DropiImportResult,
   MissingDropiProduct,
   Product,
   ProductFilterParams,
@@ -391,6 +392,23 @@ export default function CatalogPage() {
 
   function handleProductCreated(product: Product) {
     setProducts((prev) => [product, ...prev]);
+  }
+
+  function handleDropiImported({ product, supplierMatch }: DropiImportResult) {
+    handleProductCreated(product);
+    if (supplierMatch === 'existing') return;
+
+    const name = product.supplier?.name ?? 'sin nombre';
+    setSyncNotice(
+      supplierMatch === 'created'
+        ? `Producto importado. Se registró un proveedor nuevo: ${name}.`
+        : `Producto importado. El proveedor ${name} quedó vinculado con Dropi.`
+    );
+    listSuppliers()
+      .then(setSuppliers)
+      .catch(() => {
+        /* the filter list refreshes on the next load */
+      });
   }
 
   function handleProductUpdated(product: Product) {
@@ -780,7 +798,7 @@ export default function CatalogPage() {
       {dropiImportOpen && (
         <DropiCatalogImportModal
           onClose={() => setDropiImportOpen(false)}
-          onSuccess={handleProductCreated}
+          onSuccess={handleDropiImported}
         />
       )}
 

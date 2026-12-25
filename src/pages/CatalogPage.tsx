@@ -4,20 +4,19 @@ import {
   deleteProduct,
   exportProductsCsv,
   listProducts,
-  syncAllProductsStock,
-  syncProductStock,
   toggleStock,
   updateProduct,
 } from '../api/products';
 import type {
   DropiImportResult,
-  MissingDropiProduct,
   Product,
-  ProductFilterParams,
 } from '../api/products';
-import { getApiErrorCode, getErrorMessage } from '../api/client';
+import { getErrorMessage } from '../api/client';
 import { listSuppliers } from '../api/suppliers';
 import type { Supplier } from '../api/suppliers';
+import { useDropiStockSync } from '../hooks/useDropiStockSync';
+import { useProductFilters } from '../hooks/useProductFilters';
+import type { StockStatus } from '../hooks/useProductFilters';
 import { formatCOP } from '../utils/format';
 import NewProductModal from '../components/NewProductModal';
 import EditProductModal from '../components/EditProductModal';
@@ -33,8 +32,6 @@ const headerCellClass =
 const cellClass = 'px-4 py-3 text-sm text-slate-700';
 const inputClass =
   'w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none';
-
-type StockStatus = ProductFilterParams['stockStatus'];
 
 interface AvailabilityBadge {
   label: string;
@@ -95,9 +92,6 @@ function getAvailabilityBadge(product: Product): AvailabilityBadge {
 export default function CatalogPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [search, setSearch] = useState('');
-  const [supplierId, setSupplierId] = useState('');
-  const [stockStatus, setStockStatus] = useState<StockStatus>('all');
   const [loading, setLoading] = useState(true);
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,15 +100,44 @@ export default function CatalogPage() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [deactivating, setDeactivating] = useState<Product | null>(null);
-  const [syncingProductId, setSyncingProductId] = useState<string | null>(null);
-  const [syncingAll, setSyncingAll] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [stockAlertOpen, setStockAlertOpen] = useState(true);
   const [expandedProductIds, setExpandedProductIds] = useState<Set<string>>(new Set());
-  const [showInactive, setShowInactive] = useState(false);
-  const [missingProducts, setMissingProducts] = useState<MissingDropiProduct[]>([]);
   const [sortField, setSortField] = useState<SortField>('createdAt');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+
+  const {
+    search,
+    setSearch,
+    supplierId,
+    setSupplierId,
+    stockStatus,
+    setStockStatus,
+    showInactive,
+    setShowInactive,
+    listParams,
+    filtersActive,
+    clearFilters,
+  } = useProductFilters();
+
+  const {
+    syncingProductId,
+    syncingAll,
+    missingProducts,
+    setMissingProducts,
+    handleSyncProduct,
+    handleSyncAll,
+    handleDeleteMissingProduct,
+    handleDeactivateMissingProduct,
+    handleResolveAllMissing,
+  } = useDropiStockSync({
+    products,
+    setProducts,
+    listParams,
+    showInactive,
+    onError: setError,
+    onNotice: setSyncNotice,
+  });
 
   const sortedProducts = useMemo(() => {
     const factor = sortDirection === 'asc' ? 1 : -1;
@@ -157,12 +180,7 @@ export default function CatalogPage() {
     const timer = setTimeout(() => {
       setFiltering(true);
       setError(null);
-      listProducts({
-        search: search.trim() || undefined,
-        supplierId: supplierId || undefined,
-        stockStatus,
-        includeInactive: showInactive || stockStatus === 'out_of_stock',
-      })
+      listProducts(listParams)
         .then((items) => {
           if (!cancelled) setProducts(items);
         })
@@ -183,29 +201,7 @@ export default function CatalogPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [search, supplierId, stockStatus, showInactive]);
-
-  const filtersActive =
-    search.trim() !== '' ||
-    supplierId !== '' ||
-    stockStatus !== 'all' ||
-    showInactive;
-
-  function clearFilters() {
-    setSearch('');
-    setSupplierId('');
-    setStockStatus('all');
-    setShowInactive(false);
-  }
-
-  function currentListParams(): ProductFilterParams {
-    return {
-      search: search.trim() || undefined,
-      supplierId: supplierId || undefined,
-      stockStatus,
-      includeInactive: showInactive || stockStatus === 'out_of_stock',
-    };
-  }
+  }, [listParams]);
 
   async function handleToggleStock(productId: string) {
     try {
@@ -215,89 +211,6 @@ export default function CatalogPage() {
       );
     } catch {
       setError('No se pudo actualizar la disponibilidad del producto.');
-    }
-  }
-
-  async function handleSyncProduct(productId: string) {
-    setSyncingProductId(productId);
-    setError(null);
-    try {
-      const updated = await syncProductStock(productId);
-      setProducts((prev) => {
-        const next = prev.map((item) => (item.id === updated.id ? updated : item));
-        return showInactive || updated.isActive
-          ? next
-          : next.filter((item) => item.id !== updated.id);
-      });
-      if (!updated.isActive && updated.inactiveReason === 'OUT_OF_STOCK') {
-        setSyncNotice('Producto agotado en Dropi. Se desactivó automáticamente.');
-      }
-    } catch (err) {
-      if (getApiErrorCode(err) === 'DROPI_PRODUCT_NOT_FOUND') {
-        const product = products.find((item) => item.id === productId);
-        setProducts((prev) =>
-          prev.map((item) =>
-            item.id === productId
-              ? { ...item, dropiMissingAt: new Date().toISOString() }
-              : item
-          )
-        );
-        setMissingProducts([
-          {
-            id: productId,
-            name: product?.name ?? 'Producto',
-            dropiId: product?.dropiId ?? '',
-          },
-        ]);
-      } else {
-        setError(
-          getErrorMessage(
-            err,
-            'No se pudo sincronizar el stock del producto con Dropi.'
-          )
-        );
-      }
-    } finally {
-      setSyncingProductId(null);
-    }
-  }
-
-  async function handleSyncAll() {
-    setSyncingAll(true);
-    setError(null);
-    try {
-      const summary = await syncAllProductsStock();
-      const available =
-        summary.updatedCount -
-        summary.lowStockCount -
-        summary.outOfStockCount;
-      const parts = [
-        `${available} disponibles`,
-        `${summary.lowStockCount} con stock bajo`,
-        `${summary.outOfStockCount} agotados`,
-      ];
-      if (summary.deactivatedCount > 0) {
-        parts.push(`${summary.deactivatedCount} desactivados por agotarse`);
-      }
-      if (summary.reactivatedCount > 0) {
-        parts.push(`${summary.reactivatedCount} reactivados`);
-      }
-      if (summary.missingProducts.length > 0) {
-        parts.push(`${summary.missingProducts.length} no existen en Dropi`);
-      }
-      setSyncNotice(`Inventario actualizado: ${parts.join(', ')}.`);
-
-      const items = await listProducts(currentListParams());
-      setProducts(items);
-      if (summary.missingProducts.length > 0) {
-        setMissingProducts(summary.missingProducts);
-      }
-    } catch (err) {
-      setError(
-        getErrorMessage(err, 'No se pudo sincronizar el inventario con Dropi.')
-      );
-    } finally {
-      setSyncingAll(false);
     }
   }
 
@@ -326,51 +239,6 @@ export default function CatalogPage() {
     setSyncNotice(
       `Producto "${updated.name}" desactivado. Puedes reactivarlo o eliminarlo desde la misma fila.`
     );
-  }
-
-  async function handleDeleteMissingProduct(product: MissingDropiProduct) {
-    await deleteProduct(product.id);
-    setProducts((prev) => prev.filter((item) => item.id !== product.id));
-    setMissingProducts((prev) => prev.filter((item) => item.id !== product.id));
-  }
-
-  async function handleDeactivateMissingProduct(product: MissingDropiProduct) {
-    const updated = await deactivateProduct(product.id, 'DROPI_MISSING');
-    setProducts((prev) => {
-      const next = prev.map((item) => (item.id === updated.id ? updated : item));
-      return showInactive ? next : next.filter((item) => item.id !== updated.id);
-    });
-    setMissingProducts((prev) => prev.filter((item) => item.id !== product.id));
-  }
-
-  async function handleResolveAllMissing(action: 'delete' | 'deactivate') {
-    const current = [...missingProducts];
-    const resolved = new Map<string, Product | null>();
-    try {
-      for (const product of current) {
-        if (action === 'delete') {
-          await deleteProduct(product.id);
-          resolved.set(product.id, null);
-        } else {
-          const updated = await deactivateProduct(product.id, 'DROPI_MISSING');
-          resolved.set(product.id, updated);
-        }
-      }
-    } finally {
-      if (resolved.size > 0) {
-        setProducts((prev) =>
-          prev.flatMap((item) => {
-            if (!resolved.has(item.id)) return [item];
-            const updated = resolved.get(item.id);
-            if (!updated) return [];
-            return showInactive ? [updated] : updated.isActive ? [updated] : [];
-          })
-        );
-        setMissingProducts((prev) =>
-          prev.filter((item) => !resolved.has(item.id))
-        );
-      }
-    }
   }
 
   async function handleExportCsv() {

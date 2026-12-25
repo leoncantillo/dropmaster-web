@@ -97,7 +97,7 @@ export default function NewOrderModal({
   const [notes, setNotes] = useState('');
 
   // Customer Fingerprint (Anti-fraude)
-  const [fingerprintProfile, setFingerprintProfile] = useState<CustomerFingerprintProfile | null>(null);
+  const [fingerprintProfile, setFingerprintProfile] = useState<CustomerFingerprintProfile | 'NOT_FOUND' | null>(null);
   const [checkingFingerprint, setCheckingFingerprint] = useState(false);
 
   // Feedback states
@@ -324,7 +324,7 @@ export default function NewOrderModal({
     setError(null);
     try {
       const profile = await getCustomerFingerprintProfile(phone);
-      setFingerprintProfile(profile);
+      setFingerprintProfile(profile ?? 'NOT_FOUND');
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo consultar el perfil de riesgo del cliente.'));
     } finally {
@@ -853,7 +853,11 @@ export default function NewOrderModal({
                     <input
                       type="tel"
                       value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      onChange={(e) => {
+                        setCustomerPhone(e.target.value);
+                        setFingerprintProfile(null);
+                      }}
+                      disabled={checkingFingerprint}
                       className={`${inputClass} flex-1`}
                       placeholder="Ej. 3001234567"
                       required
@@ -873,34 +877,34 @@ export default function NewOrderModal({
 
               {/* Fingerprint Profile Results */}
               {fingerprintProfile && (
-                <div className={`mt-3 p-3 rounded-md border ${
-                  fingerprintProfile.risk_label === 'ALTO_RIESGO' ? 'border-red-300 bg-red-50' :
-                  fingerprintProfile.risk_label === 'MEDIO_RIESGO' ? 'border-amber-300 bg-amber-50' :
-                  'border-emerald-300 bg-emerald-50'
-                } text-xs`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-semibold text-slate-900">Perfil de Riesgo (Anti-fraude Dropi)</span>
-                    <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
-                      fingerprintProfile.risk_label === 'ALTO_RIESGO' ? 'bg-red-100 text-red-800' :
-                      fingerprintProfile.risk_label === 'MEDIO_RIESGO' ? 'bg-amber-100 text-amber-800' :
-                      'bg-emerald-100 text-emerald-800'
-                    }`}>
-                      {fingerprintProfile.risk_label}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-slate-700">
-                    <div>
-                      <span className="font-medium">Tipo de comprador:</span> {fingerprintProfile.buyer_type || '—'}
+                <div className="my-3 rounded-md border border-slate-300 bg-slate-50 p-3 text-xs text-slate-700">
+                  <p className="mb-2 font-semibold text-slate-900">Perfil del comprador según Dropi</p>
+                  {fingerprintProfile === 'NOT_FOUND' ? (
+                    <p>Dropi no encontró un perfil para este teléfono.</p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="font-medium">Riesgo:</span> {fingerprintProfile.riskLabel}
+                      </div>
+                      <div>
+                        <span className="font-medium">Tipo de comprador:</span> {fingerprintProfile.buyerType || '—'}
+                      </div>
+                      {fingerprintProfile.deliveryProbability === 0 && fingerprintProfile.returnProbability === 0 ? (
+                        <p className="col-span-2">Aún no hay pedidos finalizados suficientes para evaluarlo.</p>
+                      ) : (
+                        <>
+                          <div>
+                            <span className="font-medium">Entregas:</span> {Math.round(fingerprintProfile.deliveryProbability)}%
+                          </div>
+                          <div>
+                            <span className="font-medium">Devoluciones:</span> {Math.round(fingerprintProfile.returnProbability)}%
+                          </div>
+                        </>
+                      )}
                     </div>
-                    <div>
-                      <span className="font-medium">Prob. Entrega:</span> {(fingerprintProfile.delivery_probability * 100).toFixed(0)}%
-                    </div>
-                    <div>
-                      <span className="font-medium">Prob. Devolución:</span> {(fingerprintProfile.return_probability * 100).toFixed(0)}%
-                    </div>
-                  </div>
+                  )}
                   <p className="mt-2 text-[11px] text-slate-500">
-                    ℹ Esta información es solo para referencia. No bloquea la creación de la orden.
+                    Solo es una referencia: no bloquea la creación de la orden.
                   </p>
                 </div>
               )}

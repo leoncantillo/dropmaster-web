@@ -216,15 +216,19 @@ export async function dispatchOrderToDropi(id: string): Promise<Order> {
 }
 
 export interface CustomerFingerprintProfile {
-  buyer_type: string;
-  risk_label: string;
-  delivery_probability: number;
-  return_probability: number;
-  [key: string]: unknown;
+  /** Labels written by Dropi: show them as they come, never branch on them. */
+  buyerType: string;
+  riskLabel: string;
+  /** Percentages from 0 to 100. The rest up to 100 is still in transit. */
+  deliveryProbability: number;
+  returnProbability: number;
 }
 
-export async function getCustomerFingerprintProfile(phone: string): Promise<CustomerFingerprintProfile> {
-  const res = await apiClient.get<ApiResponse<CustomerFingerprintProfile>>('/orders/customer-fingerprint', {
+/** Null when Dropi has no profile for the phone. */
+export async function getCustomerFingerprintProfile(
+  phone: string
+): Promise<CustomerFingerprintProfile | null> {
+  const res = await apiClient.get<ApiResponse<CustomerFingerprintProfile | null>>('/orders/customer-fingerprint', {
     params: { phone },
   });
   return res.data.data;

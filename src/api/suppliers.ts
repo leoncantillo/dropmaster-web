@@ -1,12 +1,18 @@
 import { apiClient } from './client';
 import type { ApiResponse } from './client';
 
+/** Supplier badge in Dropi. */
+export type TrustLevel = 'UNKNOWN' | 'VERIFICADO' | 'PREMIUM' | 'PREMIUM_EXCLUSIVO';
+
 export interface Supplier {
   id: string;
   name: string;
   contactInfo: string | null;
   notes?: string | null;
   dropiSupplierId?: number | null;
+  /** Approved for discovery. */
+  isTrusted: boolean;
+  trustLevel: TrustLevel;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -50,6 +56,35 @@ export async function updateSupplier(
   const res = await apiClient.put<ApiResponse<Supplier>>(
     `/suppliers/${id}`,
     input
+  );
+  return res.data.data;
+}
+
+const adminHeaders = {
+  headers: { 'X-Admin-Key': import.meta.env.VITE_ADMIN_API_KEY ?? '' },
+};
+
+export async function setSupplierTrusted(
+  id: string,
+  isTrusted: boolean
+): Promise<Supplier> {
+  const res = await apiClient.patch<ApiResponse<Supplier>>(
+    `/suppliers/${id}/trust`,
+    { isTrusted },
+    adminHeaders
+  );
+  return res.data.data;
+}
+
+/** Approves a supplier found by discovery, registering it when missing. */
+export async function approveDropiSupplier(
+  dropiSupplierId: number,
+  trustLevel?: TrustLevel | null
+): Promise<Supplier> {
+  const res = await apiClient.post<ApiResponse<Supplier>>(
+    `/suppliers/dropi/${dropiSupplierId}/approve`,
+    trustLevel ? { trustLevel } : {},
+    adminHeaders
   );
   return res.data.data;
 }

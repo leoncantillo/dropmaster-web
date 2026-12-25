@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { deleteSupplier, listSuppliers } from '../api/suppliers';
+import {
+  deleteSupplier,
+  listSuppliers,
+  setSupplierTrusted,
+} from '../api/suppliers';
 import type { Supplier } from '../api/suppliers';
 import { getErrorMessage } from '../api/client';
 import NewSupplierModal from '../components/NewSupplierModal';
 import EditSupplierModal from '../components/EditSupplierModal';
+import TrustBadge from '../components/TrustBadge';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 
 const headerCellClass =
@@ -34,6 +39,7 @@ export default function SuppliersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [deleting, setDeleting] = useState<Supplier | null>(null);
+  const [savingTrustId, setSavingTrustId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +82,20 @@ export default function SuppliersPage() {
         item.id === supplier.id ? supplier : item
       );
     });
+  }
+
+  async function handleTrustChange(supplier: Supplier) {
+    setSavingTrustId(supplier.id);
+    setError(null);
+    try {
+      handleSupplierUpdated(
+        await setSupplierTrusted(supplier.id, !supplier.isTrusted)
+      );
+    } catch (err) {
+      setError(getErrorMessage(err, 'No se pudo cambiar la aprobación.'));
+    } finally {
+      setSavingTrustId(null);
+    }
   }
 
   async function handleDeleteSupplier() {
@@ -144,6 +164,8 @@ export default function SuppliersPage() {
                 <th className={headerCellClass}>Nombre</th>
                 <th className={headerCellClass}>Contacto</th>
                 <th className={headerCellClass}>Notas</th>
+                <th className={headerCellClass}>Insignia Dropi</th>
+                <th className={headerCellClass}>Descubrimiento</th>
                 <th className={headerCellClass}>Estado</th>
                 <th className={headerCellClass}>Fecha de Registro</th>
                 <th className={headerCellClass} aria-label="Acciones" />
@@ -158,6 +180,25 @@ export default function SuppliersPage() {
                   <td className={cellClass}>{supplier.contactInfo ?? '—'}</td>
                   <td className={`${cellClass} max-w-xs truncate`}>
                     {supplier.notes ?? '—'}
+                  </td>
+                  <td className={cellClass}>
+                    <TrustBadge level={supplier.trustLevel} />
+                  </td>
+                  <td className={cellClass}>
+                    {supplier.dropiSupplierId ? (
+                      <label className="flex items-center gap-2 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={supplier.isTrusted}
+                          disabled={savingTrustId === supplier.id}
+                          onChange={() => void handleTrustChange(supplier)}
+                          className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
+                        />
+                        Aprobado
+                      </label>
+                    ) : (
+                      <span className="text-slate-400">Sin vincular a Dropi</span>
+                    )}
                   </td>
                   <td className={cellClass}>
                     <span
@@ -196,7 +237,7 @@ export default function SuppliersPage() {
               {suppliers.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={8}
                     className="px-4 py-8 text-center text-sm text-slate-500"
                   >
                     <div className="flex flex-col items-center gap-3">

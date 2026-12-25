@@ -1,5 +1,6 @@
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import CatalogPage from './pages/CatalogPage';
+import DiscoveryPage from './pages/DiscoveryPage';
 import HomePage from './pages/HomePage';
 import OrdersPage from './pages/OrdersPage';
 import SuppliersPage from './pages/SuppliersPage';
@@ -27,11 +28,17 @@ export default function App() {
             <NavLink to="/catalog" className={navLinkClass}>
               Catálogo
             </NavLink>
+            <NavLink to="/discovery" className={navLinkClass}>
+              Descubrimiento
+            </NavLink>
             <NavLink to="/orders" className={navLinkClass}>
               Órdenes
             </NavLink>
             <NavLink to="/suppliers" className={navLinkClass}>
               Proveedores
+            </NavLink>
+            <NavLink to="/settings" className={navLinkClass}>
+              Ajustes
             </NavLink>
           </nav>
         </aside>
@@ -39,6 +46,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/discovery" element={<DiscoveryPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/suppliers" element={<SuppliersPage />} />
             <Route path="/settings" element={<SettingsPage />} />

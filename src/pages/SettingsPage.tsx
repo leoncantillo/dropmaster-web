@@ -1,4 +1,5 @@
 import { DropiConnectButton } from '../components/DropiConnectButton';
+import IntegrationTokenForm from '../components/IntegrationTokenForm';
 
 export function SettingsPage() {
   return (
@@ -6,6 +7,7 @@ export function SettingsPage() {
       <h1 className="mb-6 text-2xl font-semibold text-slate-900">Ajustes</h1>
       <h2 className="mb-4 text-xl font-medium text-slate-800">Conexión con Dropi</h2>
       <DropiConnectButton />
+      <IntegrationTokenForm />
     </main>
   );
 }

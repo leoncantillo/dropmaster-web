@@ -41,6 +41,8 @@ function StatusBadge({ status }: StatusBadgeProps) {
     CANCELLED:            { label: 'Cancelado',           className: 'bg-red-100 text-red-700' },
     RETURNED:             { label: 'Devuelto',            className: 'bg-purple-100 text-purple-800' },
     ERROR_DROPI_DISPATCH: { label: 'Error Dropi',        className: 'bg-red-100 text-red-700' },
+    DISPATCHING:          { label: 'Enviando a Dropi',   className: 'bg-blue-100 text-blue-800' },
+    DISPATCH_UNKNOWN:     { label: 'Sin confirmar',      className: 'bg-amber-100 text-amber-800' },
     LOCAL_ONLY:           { label: 'Solo Local',          className: 'bg-slate-100 text-slate-600' },
   };
   const cfg = map[status] ?? { label: status, className: 'bg-slate-100 text-slate-600' };
@@ -133,6 +135,11 @@ export default function OrdersPage() {
   /** Returns true if the order has a real Dropi numeric ID and can be synced. */
   function canSync(order: Order): boolean {
     return Boolean(order.dropiOrderId && /^\d+$/.test(order.dropiOrderId));
+  }
+
+  /** The order may already exist in Dropi: it has to be checked there before sending it again. */
+  function needsCheck(order: Order): boolean {
+    return order.status === 'DISPATCH_UNKNOWN' || order.status === 'DISPATCHING';
   }
 
   /** Returns true if the order is pending dispatch or failed dispatch and can be sent to Dropi. */
@@ -298,15 +305,20 @@ export default function OrdersPage() {
                             🔗 Dropi
                           </a>
                         )}
-                        {canDispatch(order) && (
+                        {(canDispatch(order) || needsCheck(order)) && (
                           <button
                             type="button"
                             onClick={() => handleDispatch(order)}
                             disabled={dispatching === order.id}
-                            title="Enviar orden a Dropi"
+                            title={
+                              order.dispatchError ??
+                              (needsCheck(order) ? 'Comprobar si el pedido ya existe en Dropi' : 'Enviar orden a Dropi')
+                            }
                             className="rounded-md border border-orange-300 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-800 hover:bg-orange-100 disabled:opacity-50"
                           >
-                            {dispatching === order.id ? 'Enviando…' : 'Enviar a Dropi'}
+                            {needsCheck(order)
+                              ? dispatching === order.id ? 'Verificando…' : 'Verificar en Dropi'
+                              : dispatching === order.id ? 'Enviando…' : 'Enviar a Dropi'}
                           </button>
                         )}
                         {canSync(order) && (

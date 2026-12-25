@@ -6,7 +6,11 @@ import axios from 'axios';
  */
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api',
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    // Required by the orders API and by every request that changes data.
+    'X-Admin-Key': import.meta.env.VITE_ADMIN_API_KEY ?? '',
+  },
 });
 
 /**

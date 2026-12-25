@@ -102,6 +102,8 @@ export default function NewOrderModal({
 
   // Feedback states
   const [copiedMessage, setCopiedMessage] = useState(false);
+  // One id per form: a retry after a lost answer returns the order already created.
+  const [requestId] = useState(() => crypto.randomUUID());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -364,6 +366,7 @@ export default function NewOrderModal({
     setSubmitting(true);
     try {
       const created = await createAndDispatchOrder({
+        requestId,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         customerAddress: customerAddress.trim(),

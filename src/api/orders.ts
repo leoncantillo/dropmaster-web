@@ -31,6 +31,7 @@ export interface Order {
   totalAmount: number | null;
   discountPercentage: number; // decimal (0.1 = 10%)
   notes: string | null;
+  dispatchError: string | null;
   items?: OrderItem[];
   createdAt: string;
   updatedAt: string;
@@ -129,6 +130,8 @@ export interface QuoteShippingResult {
 }
 
 export interface CreateAndDispatchOrderDTO {
+  /** Same value when retrying, so the API does not create a second order. */
+  requestId: string;
   customerName: string;
   customerSurname?: string;
   customerPhone: string;

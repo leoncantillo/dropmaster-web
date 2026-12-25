@@ -11,6 +11,8 @@ const STATUS_MAP: Record<string, { label: string; className: string }> = {
   CANCELLED:            { label: 'Cancelada',                className: 'bg-red-100 text-red-700' },
   RETURNED:             { label: 'Devuelta',                 className: 'bg-purple-100 text-purple-800' },
   ERROR_DROPI_DISPATCH: { label: 'Error al Despachar',      className: 'bg-red-100 text-red-700' },
+  DISPATCHING:          { label: 'Enviando a Dropi',        className: 'bg-blue-100 text-blue-800' },
+  DISPATCH_UNKNOWN:     { label: 'Envío sin confirmar',     className: 'bg-amber-100 text-amber-800' },
   LOCAL_ONLY:           { label: 'Solo Local',               className: 'bg-slate-100 text-slate-600' },
 };
 
@@ -50,6 +52,17 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
             ✕
           </button>
         </div>
+
+        {order.status === 'DISPATCH_UNKNOWN' && (
+          <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            No se sabe si Dropi creó este pedido. Usa «Verificar en Dropi» en la lista antes de enviarlo de nuevo.
+          </p>
+        )}
+        {order.dispatchError && (
+          <p className="mb-4 rounded-md bg-slate-50 p-3 text-sm text-slate-700">
+            <span className="font-semibold">Último envío:</span> {order.dispatchError}
+          </p>
+        )}
 
         {/* Customer & Logistics Info */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 rounded-md bg-slate-50 p-4 text-sm text-slate-700">

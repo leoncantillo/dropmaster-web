@@ -1,11 +1,24 @@
 import { apiClient } from './client';
 import type { ApiResponse } from './client';
 
+export type LifecycleStatus =
+  | 'DISCOVERED'
+  | 'SELECTED'
+  | 'PREPARING'
+  | 'READY'
+  | 'REJECTED'
+  | 'FAILED';
+export type PriceMode = 'PERCENTAGE' | 'FIXED' | 'MANUAL';
+
 export interface ProductPricing {
   supplierPrice: number;
   profitMarginTarget: number;
   calculatedProfit: number;
   suggestedSalePrice: number;
+  priceMode: PriceMode;
+  belowCost: boolean;
+  lowProfit: boolean;
+  aboveSuggested: boolean;
 }
 
 export interface ProductSupplier {
@@ -45,6 +58,11 @@ export interface Product {
   isActive: boolean;
   inactiveReason: ProductInactiveReason | null;
   dropiMissingAt: string | null;
+  lifecycleStatus: LifecycleStatus;
+  /** Price suggested by Dropi (reference). */
+  suggestedPrice: number | null;
+  /** Photos of the product in Dropi. */
+  imageUrls: string[];
   pricing: ProductPricing;
   variations: ProductVariation[];
   supplier?: ProductSupplier;

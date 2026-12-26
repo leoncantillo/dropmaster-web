@@ -12,6 +12,7 @@ export default function HomePage() {
   const [profitMargin, setProfitMargin] = useState('');
   const [returnRate, setReturnRate] = useState('');
   const [averageShippingCost, setAverageShippingCost] = useState('');
+  const [fixedProfit, setFixedProfit] = useState('');
   const [currency, setCurrency] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -26,6 +27,7 @@ export default function HomePage() {
         setProfitMargin(toPercent(cfg.profitMarginTarget));
         setReturnRate(toPercent(cfg.returnRate));
         setAverageShippingCost(String(cfg.averageShippingCost));
+        setFixedProfit(String(cfg.fixedProfitAmountDefault));
         setCurrency(cfg.currency);
       })
       .catch(() => {
@@ -62,6 +64,11 @@ export default function HomePage() {
       setError('El flete promedio debe ser un número mayor o igual a 0.');
       return;
     }
+    const fixed = Number(fixedProfit);
+    if (!Number.isFinite(fixed) || fixed <= 0) {
+      setError('La utilidad fija debe ser un número mayor que 0.');
+      return;
+    }
     if (!currency.trim()) {
       setError('La moneda es obligatoria.');
       return;
@@ -73,6 +80,7 @@ export default function HomePage() {
         profitMarginTarget: margin / 100,
         returnRate: ret / 100,
         averageShippingCost: avgShipping,
+        fixedProfitAmountDefault: fixed,
         currency: currency.trim(),
       });
       setSuccess(true);
@@ -167,6 +175,24 @@ export default function HomePage() {
               <span className="mt-1 block text-xs text-slate-500">
                 Se suma al precio declarado al cotizar con Dropi y se usa como
                 flete estimado si Dropi no cotiza. No cambia el precio de catálogo.
+              </span>
+            </div>
+            <div>
+              <label htmlFor="fixedProfit" className="mb-1 block text-sm font-medium text-slate-700">
+                Utilidad fija ({currency || 'COP'})
+              </label>
+              <input
+                id="fixedProfit"
+                type="number"
+                min="1"
+                step="any"
+                value={fixedProfit}
+                onChange={(e) => setFixedProfit(e.target.value)}
+                className={inputClass}
+                required
+              />
+              <span className="mt-1 block text-xs text-slate-500">
+                Para los productos con utilidad fija en vez de porcentaje. Se elige al preparar cada producto.
               </span>
             </div>
             <div>

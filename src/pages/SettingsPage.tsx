@@ -1,5 +1,6 @@
 import { DropiConnectButton } from '../components/DropiConnectButton';
 import IntegrationTokenForm from '../components/IntegrationTokenForm';
+import WhatsappForm from '../components/WhatsappForm';
 
 export function SettingsPage() {
   return (
@@ -8,6 +9,7 @@ export function SettingsPage() {
       <h2 className="mb-4 text-xl font-medium text-slate-800">Conexión con Dropi</h2>
       <DropiConnectButton />
       <IntegrationTokenForm />
+      <WhatsappForm />
     </main>
   );
 }

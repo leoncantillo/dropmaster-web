@@ -6,6 +6,7 @@ export interface PricingConfig {
   profitMarginTarget: number; // decimal (0.46 = 46%)
   averageShippingCost: number;
   returnRate: number; // decimal (0.067 = 6.7%)
+  fixedProfitAmountDefault: number;
   currency: string;
   rlc: number;
   updatedAt: string;
@@ -16,6 +17,7 @@ export interface UpdatePricingConfigDTO {
   profitMarginTarget?: number;
   averageShippingCost?: number;
   returnRate?: number;
+  fixedProfitAmountDefault?: number;
   currency?: string;
 }
 

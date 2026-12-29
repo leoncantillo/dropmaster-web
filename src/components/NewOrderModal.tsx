@@ -20,6 +20,7 @@ import { listProducts } from '../api/products';
 import type { Product } from '../api/products';
 import { getErrorMessage } from '../api/client';
 import { formatCOP } from '../utils/format';
+import { applyDiscount } from '../utils/discount';
 
 interface NewOrderModalProps {
   onClose: () => void;
@@ -279,23 +280,35 @@ export default function NewOrderModal({
     ? Math.ceil(Number(manualShippingFee) / 1000) * 1000
     : quoteResult?.roundedShippingFee ?? 0;
 
+  // Order totals: the discount applies to the products, never to the freight.
+  const discountValue = discountPercent.trim() === '' ? 0 : Number(discountPercent);
+  const discountIsValid = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= 100;
+  const discountRate = discountIsValid ? discountValue / 100 : 0;
+  const subtotal = orderItems.reduce((sum, i) => sum + i.originalUnitPrice * i.quantity, 0);
+  const discountAmount =
+    subtotal -
+    orderItems.reduce((sum, i) => sum + applyDiscount(i.originalUnitPrice, discountRate) * i.quantity, 0);
+  const orderTotal = subtotal - discountAmount + effectiveShippingFee;
+
   function generateClientMessageText(): string {
     if (orderItems.length === 0) return '';
     const lines: string[] = [];
-    let subtotal = 0;
 
     for (const item of orderItems) {
       const itemTotal = item.originalUnitPrice * item.quantity;
-      subtotal += itemTotal;
       const variantPart = item.variationName ? ` [${item.variationName}]` : '';
       const qtyPart = item.quantity > 1 ? ` (x${item.quantity})` : '';
       lines.push(`${item.productName}${variantPart}${qtyPart} — ${formatCOP(itemTotal)} COP`);
     }
 
+    if (discountAmount > 0) {
+      lines.push(`Descuento (${discountValue}%) — -${formatCOP(discountAmount)} COP`);
+    }
+
     const city = selectedCity ? `${selectedCity.name} (${selectedCity.department})` : 'tu ciudad';
     lines.push(`Envío a ${city} — ${formatCOP(effectiveShippingFee)} COP`);
     lines.push('');
-    lines.push(`Total — ${formatCOP(subtotal + effectiveShippingFee)} COP`);
+    lines.push(`Total — ${formatCOP(orderTotal)} COP`);
 
     return lines.join('\n');
   }
@@ -357,8 +370,7 @@ export default function NewOrderModal({
       return;
     }
 
-    const discount = discountPercent.trim() === '' ? 0 : Number(discountPercent);
-    if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+    if (!discountIsValid) {
       setError('El descuento debe ser un número entre 0 y 100.');
       return;
     }
@@ -378,7 +390,7 @@ export default function NewOrderModal({
         carrierName: selectedCarrier?.carrierName,
         quotedShippingFee: quoteResult?.originalShippingFee,
         shippingFee: effectiveShippingFee,
-        discountPercentage: discount / 100,
+        discountPercentage: discountRate,
         notes: notes.trim() ? notes.trim() : null,
         items: orderItems.map((i) => ({
           productId: i.productId,
@@ -802,12 +814,73 @@ export default function NewOrderModal({
               )}
             </div>
 
-            {/* 3. WHATSAPP MESSAGE PREVIEW */}
+            {/* 3. DISCOUNT & ORDER TOTAL */}
+            {orderItems.length > 0 && (
+              <div className="rounded-lg border border-slate-200 p-4 bg-slate-50/50">
+                <h3 className="font-semibold text-slate-900 text-sm mb-3">3. Descuento y Total</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="order-discount"
+                      className="block text-xs font-medium text-slate-600 mb-1"
+                    >
+                      Descuento sobre los productos (%)
+                    </label>
+                    <input
+                      id="order-discount"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={discountPercent}
+                      onChange={(e) => setDiscountPercent(e.target.value)}
+                      className={inputClass}
+                      placeholder="0"
+                    />
+                    {!discountIsValid && (
+                      <p className="mt-1 text-xs text-red-600">Debe ser un número entre 0 y 100.</p>
+                    )}
+                    {discountIsValid && discountValue > 20 && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        Descuento alto (más del 20%): revisa que la venta siga siendo rentable.
+                      </p>
+                    )}
+                  </div>
+
+                  <dl className="flex flex-col gap-1 text-sm text-slate-600">
+                    <div className="flex justify-between">
+                      <dt>Subtotal productos</dt>
+                      <dd>{formatCOP(subtotal)}</dd>
+                    </div>
+                    {discountAmount > 0 && (
+                      <div className="flex justify-between text-amber-700">
+                        <dt>Descuento ({discountValue}%)</dt>
+                        <dd>-{formatCOP(discountAmount)}</dd>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <dt>Flete</dt>
+                      <dd>
+                        {!quoteResult && effectiveShippingFee === 0
+                          ? 'Por cotizar'
+                          : formatCOP(effectiveShippingFee)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-200 pt-1 text-base font-bold text-slate-900">
+                      <dt>Total a cobrar</dt>
+                      <dd>{formatCOP(orderTotal)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            )}
+
+            {/* 4. WHATSAPP MESSAGE PREVIEW */}
             {orderItems.length > 0 && (
               <div className="rounded-lg border border-emerald-200 p-4 bg-emerald-50/40">
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="font-semibold text-emerald-950 text-sm">
-                    3. Mensaje para el Cliente (Precios Originales y Envío Separado)
+                    4. Mensaje para el Cliente (Precios Originales y Envío Separado)
                   </h3>
                   <button
                     type="button"
@@ -824,10 +897,10 @@ export default function NewOrderModal({
               </div>
             )}
 
-            {/* 4. CUSTOMER DELIVERY INFO */}
+            {/* 5. CUSTOMER DELIVERY INFO */}
             <div className="rounded-lg border border-slate-200 p-4 bg-slate-50/50">
               <h3 className="font-semibold text-slate-900 text-sm mb-3">
-                4. Datos del Cliente para Despacho en Dropi
+                5. Datos del Cliente para Despacho en Dropi
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
@@ -909,8 +982,8 @@ export default function NewOrderModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-                <div className="md:col-span-2">
+              <div className="mb-3">
+                <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Dirección de Entrega Exacta *
                   </label>
@@ -921,22 +994,6 @@ export default function NewOrderModal({
                     className={inputClass}
                     placeholder="Ej. Calle 45 # 12-34 Barrio Manga"
                     required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Descuento Aplicado (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.1"
-                    value={discountPercent}
-                    onChange={(e) => setDiscountPercent(e.target.value)}
-                    className={inputClass}
-                    placeholder="0"
                   />
                 </div>
               </div>

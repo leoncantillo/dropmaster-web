@@ -24,6 +24,13 @@ interface OrderDetailModalProps {
 export default function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
   const statusCfg = STATUS_MAP[order.status] ?? { label: order.status, className: 'bg-slate-100 text-slate-600' };
   const discountPercent = Number(((order.discountPercentage ?? 0) * 100).toFixed(2));
+  // Taken from the stored prices: orders created before discounts changed the total give 0.
+  const discountAmount = Math.round(
+    (order.items ?? []).reduce(
+      (sum, i) => sum + (i.originalUnitPrice + i.shippingSharePerUnit - i.adjustedUnitPrice) * i.quantity,
+      0
+    )
+  );
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
@@ -142,7 +149,7 @@ export default function OrderDetailModal({ order, onClose }: OrderDetailModalPro
           <div className="flex justify-between w-64 text-slate-600">
             <span>Descuento Aplicado:</span>
             <span className={discountPercent > 0 ? 'font-medium text-amber-700' : ''}>
-              {discountPercent}%
+              {discountPercent}%{discountAmount > 0 && ` (-${formatCOP(discountAmount)})`}
             </span>
           </div>
           <div className="flex justify-between w-64 font-bold text-slate-900 text-base pt-1 border-t border-slate-200">
